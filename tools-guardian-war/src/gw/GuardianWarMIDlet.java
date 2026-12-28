@@ -89,6 +89,7 @@ public final class GuardianWarMIDlet extends MIDlet implements Runnable {
     private static final int CMD_PLAY_SFX   = 3;
     private static final int CMD_STOP_SFX   = 4;
     private static final int CMD_SHUTDOWN   = 5;
+    private static final int CMD_PAUSE      = 6;
 
     private final Object audioLock = new Object();
     private final int[] qCmd = new int[Q_SIZE];
@@ -144,7 +145,11 @@ public final class GuardianWarMIDlet extends MIDlet implements Runnable {
             else if (cmd == CMD_STOP_BGM) doStopBgm();
             else if (cmd == CMD_PLAY_SFX) doPlaySfx(arg);
             else if (cmd == CMD_STOP_SFX) doStopActiveSfx();
-            else if (cmd == CMD_SHUTDOWN) {
+            else if (cmd == CMD_PAUSE) {
+                // Giải phóng toàn bộ kênh CMMFDevSound khi có cuộc gọi đến trên Nokia S60v3
+                doCloseBgm();
+                doCloseAllSfx();
+            } else if (cmd == CMD_SHUTDOWN) {
                 doCloseBgm();
                 doCloseCachedMidi();
                 doCloseAllSfx();
@@ -203,8 +208,7 @@ public final class GuardianWarMIDlet extends MIDlet implements Runnable {
         if (canvas != null) {
             canvas.pauseLoop();
         }
-        stopBgm();
-        enqueueAudio(CMD_STOP_SFX, 0);
+        enqueueAudio(CMD_PAUSE, 0);
         if (canvas != null && canvas.isInGameplay()) {
             DataStore.saveGame();
         }

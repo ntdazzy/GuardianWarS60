@@ -123,6 +123,16 @@ public class GWTest {
     }
 
     static long val(String name) throws Exception {
+        int lb = name.indexOf('[');
+        if (lb > 0 && name.endsWith("]")) {
+            String base = name.substring(0, lb);
+            int idx = Integer.parseInt(name.substring(lb + 1, name.length() - 1));
+            Field f = findField(base);
+            Object arr = f.get(java.lang.reflect.Modifier.isStatic(f.getModifiers()) ? null : canvas);
+            Object el = java.lang.reflect.Array.get(arr, idx);
+            if (el instanceof Boolean) return ((Boolean) el).booleanValue() ? 1 : 0;
+            return ((Number) el).longValue();
+        }
         Field f = findField(name);
         Object v = f.get(java.lang.reflect.Modifier.isStatic(f.getModifiers()) ? null : canvas);
         if (v instanceof Boolean) return ((Boolean) v).booleanValue() ? 1 : 0;

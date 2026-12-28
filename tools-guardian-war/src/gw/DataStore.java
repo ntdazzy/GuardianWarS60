@@ -147,6 +147,8 @@ public final class DataStore {
     public static int vipSkipAds = 0;
     public static int battlePassVip = 0;
     public static int darkTowerFloor = 1;
+    public static final int[] elemTowerFloor = new int[] { 1, 1, 1 }; // 0=Sức mạnh, 1=Trí tuệ, 2=Nhanh nhẹn
+    public static int activeTowerType = 0; // 0=Bóng tối, 1=Sức mạnh, 2=Trí tuệ, 3=Nhanh nhẹn
     public static int pvpRankPts = 1000;
     public static int bestWorldBossDmg = 0;
     public static int worldDifficultyLv = 1; // WorldLevelInfoConfig (1..10)
@@ -181,9 +183,13 @@ public final class DataStore {
     // 24 Cổ vật (6 Bộ Set x 4 món)
     public static byte[] colLv;
 
-    // Nhiệm vụ, Sự kiện Điểm danh 7 Ngày, Chặt Rừng & Giftcode
+    // Nhiệm vụ Hàng ngày, Hàng tuần (WeeklyQuestConfig + 5 Rương mốc điểm), Sự kiện & Giftcode
     public static final short[] dailyProg = new short[5];
     public static final byte[] dailyClaimed = new byte[5];
+    public static final short[] weeklyProg = new short[5];
+    public static final byte[] weeklyClaimed = new byte[5];
+    public static int weeklyPts = 0;
+    public static int weeklyBoxMask = 0;     // Bitmask 5 rương mốc tuần: 20/40/60/80/100 điểm
     public static int bpExp = 0;
     public static int bpClaimedLv = 0;
     public static int dungeonDiff = 0;
@@ -228,7 +234,12 @@ public final class DataStore {
     private static byte[] cachedHeroCrit;
     private static int cachedSquadLifesteal = 0;
     private static int cachedSquadEvasion = 0;
+    private static int cachedSquadDmgRed = 0;
+    private static int cachedSquadCritDmg = 170;
+    private static int cachedSquadAtkSpd = 100;
     private static int cachedSquadPower = 0;
+    private static final int[] tmpGrpHpPct = new int[4];
+    private static final int[] tmpGrpAtkPct = new int[4];
 
     // =========================================================================
     // BỘ ĐỆM ĐỒ HỌA STREAMING & TRUE-LRU (CHỈ GIỮ 1 MAP ĐỊA HÌNH TRONG RAM!)
@@ -295,6 +306,36 @@ public final class DataStore {
         heroShards[hIdx] = (short) sum;
     }
 
+    public static void addDailyProg(int idx, int delta) {
+        if (idx < 0 || idx >= 5 || delta <= 0) return;
+        int cap = UIRenderer.DAILY_REQS[idx];
+        int sum = (int) dailyProg[idx] + delta;
+        if (sum > cap) sum = cap;
+        dailyProg[idx] = (short) sum;
+    }
+
+    public static void addWeeklyProg(int idx, int delta) {
+        if (idx < 0 || idx >= 5 || delta <= 0) return;
+        int cap = UIRenderer.WEEKLY_REQS[idx];
+        int sum = (int) weeklyProg[idx] + delta;
+        if (sum > cap) sum = cap;
+        weeklyProg[idx] = (short) sum;
+    }
+
+    public static int getActiveTowerFloor() {
+        if (activeTowerType <= 0 || activeTowerType > 3) return darkTowerFloor;
+        return elemTowerFloor[activeTowerType - 1];
+    }
+
+    public static void advanceActiveTowerFloor() {
+        if (activeTowerType <= 0 || activeTowerType > 3) {
+            if (darkTowerFloor < 999) darkTowerFloor++;
+        } else {
+            int ei = activeTowerType - 1;
+            if (elemTowerFloor[ei] < 999) elemTowerFloor[ei]++;
+        }
+    }
+
     public static int getPlayerExpReq(int lv) {
         return 40 + lv * 35 + (lv * lv) * 2;
     }
@@ -347,93 +388,127 @@ public final class DataStore {
         { new int[] { 45, -1, 5 },  "Mechaman", null, null },              // Ngục tù sấm sét -> sét
         { new int[] { 46, 1, -1 },  "Dark Bla", null, null },              // Bão kiếm -> lốc xoáy
         { new int[] { 48, 9, 4 },   "Treant",   null, null },              // Gọi đệ cây / Cây cối bành trướng
-        // 7 tướng bị chép nhầm chiêu của Arthur (Đòn quyết định / Khích lệ)
-        { new int[] { 47, 7, 11 },  "Joker",    "Lá bài tử thần", "Trò hề ma quái" },
-        { new int[] { 50, 8, 11 },  "Demon",    "Nét bút quỷ", "Mực đen phong ấn" },
-        { new int[] { 51, 12, 6 },  "Poison",   "Mưa hoa hồng độc", "Gai độc" },
-        { new int[] { 52, 7, 11 },  "Void",     "Chém hư không", "Vực thẳm nuốt chửng" },
-        { new int[] { 53, 7, 11 },  "Death",    "Lưỡi hái tử thần", "Gặt linh hồn" },
-        { new int[] { 54, 9, 10 },  "Shield",   "Khiên chấn động", "Tường thành bất diệt" },
-        { new int[] { 55, 8, 3 },   "Krixa",    "Pháo plasma", "Tên lửa chùm" },
+        // 7 tướng mới nhất bị chép nhầm chiêu của Arthur -> khôi phục đúng tên & hiệu ứng từ Skills_vi Android gốc!
+        { new int[] { 47, 2, 3 },   "Joker",    "Ném bài", "Hòm bất ngờ" },
+        { new int[] { 50, 7, 11 },  "Demon",    "Mực máu", "Ngạ quỷ" },
+        { new int[] { 51, 12, 6 },  "Poison",   "Lời nguyền hoa hồng", "Gai độc" },
+        { new int[] { 52, 7, 11 },  "Void",     "Đâm xuyên không gian", "Sức mạnh hư vô" },
+        { new int[] { 53, 7, 10 },  "Death",    "Thu thập linh hồn", "Vượt qua tử thần" },
+        { new int[] { 54, 9, 10 },  "Shield",   "Khiên nổ", "Phòng thủ tuyệt đối" },
+        { new int[] { 55, 5, 8 },   "Krixa",    "Cú đấm sấm sét", "Điện từ" },
     };
 
     // ---------------------------------------------------------------------
-    // HIỆU ỨNG TRẠNG THÁI CỦA CHIÊU (khôi phục theo hệ StatusEffect của bản Android gốc:
-    // TauntStatusEffect, FocusDefense/BattleEndure, Encourage/FrontlineCourage, HealInterval,
-    // EvilCurse, Electrocute/EarthShake, Execute, BloodThirsty, Enrage/Frenzy)
+    // 17 HIỆU ỨNG TRẠNG THÁI CỦA CHIÊU (khôi phục chuẩn hệ StatusEffect bản Android gốc:
+    // Taunt, TeamDef, TeamAtk, HoT, Curse, Stun, Execute, Lifesteal, Rage,
+    // Burn/Poison/Bleed (DoT), Freeze/Slow, Shield, Cleanse, Summon Clone/Treant, Revive)
     // ---------------------------------------------------------------------
     public static final byte FX_NONE = 0, FX_TAUNT = 1, FX_TEAM_DEF = 2, FX_TEAM_ATK = 3, FX_TEAM_HOT = 4,
-        FX_CURSE = 5, FX_STUN = 6, FX_EXECUTE = 7, FX_LIFESTEAL = 8, FX_RAGE = 9;
+        FX_CURSE = 5, FX_STUN = 6, FX_EXECUTE = 7, FX_LIFESTEAL = 8, FX_RAGE = 9,
+        FX_BURN = 10, FX_POISON = 11, FX_BLEED = 12, FX_FREEZE = 13, FX_SHIELD = 14,
+        FX_CLEANSE = 15, FX_SUMMON = 16, FX_REVIVE = 17;
     public static byte[] heroSk1Fx;
     public static byte[] heroSk2Fx;
     public static String[] heroFxDesc;
 
     private static final String[] FX_TAG_NAMES = {
         "", "Khiêu khích", "Giáp đội", "Công đội", "Hồi máu",
-        "Nguyền", "Choáng", "Kết liễu", "Hút máu", "Cuồng nộ"
+        "Nguyền", "Choáng", "Kết liễu", "Hút máu", "Cuồng nộ",
+        "Thiêu đốt", "Trúng độc", "Chảy máu", "Đóng băng", "Khiên chắn",
+        "Thanh tẩy", "Triệu hồi", "Tái sinh"
     };
 
     private static final byte T = FX_TAUNT, D = FX_TEAM_DEF, A = FX_TEAM_ATK, H = FX_TEAM_HOT,
-        C = FX_CURSE, S = FX_STUN, X = FX_EXECUTE, L = FX_LIFESTEAL, R = FX_RAGE, O = FX_NONE;
+        C = FX_CURSE, S = FX_STUN, X = FX_EXECUTE, L = FX_LIFESTEAL, R = FX_RAGE, O = FX_NONE,
+        B = FX_BURN, P = FX_POISON, K = FX_BLEED, F = FX_FREEZE, G = FX_SHIELD,
+        Q = FX_CLEANSE, M = FX_SUMMON, V = FX_REVIVE;
 
-    /** Cặp {chiêu 1, chiêu 2} cho 56 tướng theo đúng tên chiêu gốc. */
+    /** Cặp {chiêu 1, chiêu 2} cho 56 tướng đối chiếu 1:1 với Skills_vi bản Android gốc. */
     private static final byte[] HERO_SKILL_FX = {
         X, A,   // 0  Arthur: Đòn quyết định / Khích lệ
         O, S,   // 1  Woddy: Chặt gỗ / Bổ rìu
-        O, H,   // 2  Dryad Renna: Đá chữa lành / Phước lành
-        O, O,   // 3  Nimer: Thợ săn kho báu / (nội tại)
-        O, O,   // 4  Racher: Bắn liên hoàn / (nội tại)
-        O, O,   // 5  Jena: Chữa lành / (nội tại)
-        X, O,   // 6  Blade Kyrico: Tấn công điểm yếu / Dao hỗn loạn
-        R, L,   // 7  Werewolf Jack: Giận dữ / Gọi trăng
-        L, C,   // 8  Vampire Merlyn: Bầy quỷ dơi / Ác mộng đẫm máu
+        H, V,   // 2  Dryad Renna: Đá chữa lành / Phước lành (hồi sinh)
+        O, O,   // 3  Nimer: Thợ săn kho báu / Cơ thể cường tráng (nội tại)
+        O, O,   // 4  Racher: Bắn liên hoàn / Ngắm ổn định (nội tại)
+        H, O,   // 5  Jena: Chữa lành / Chia sẻ (nội tại)
+        K, O,   // 6  Blade Kyrico: Tấn công điểm yếu (chảy máu) / Dao hỗn loạn
+        R, A,   // 7  Werewolf Jack: Giận dữ / Gọi trăng
+        L, L,   // 8  Vampire Merlyn: Bầy quỷ dơi / Ác mộng đẫm máu (hút máu)
         R, O,   // 9  Kazetsu: Phong bộ / Cuồng phong
-        O, C,   // 10 Dark Temarin: Đạn lửa / Cầu năng lượng
-        A, H,   // 11 Kitsune Mako: Ban phước / Tái sinh
+        B, C,   // 10 Dark Temarin: Đạn lửa / Cầu năng lượng
+        H, V,   // 11 Kitsune Mako: Ban phước / Tái sinh (hồi sinh đồng đội!)
         S, T,   // 12 Armour Barde: Cú bổ ngàn cân / Sức chống chịu
-        O, C,   // 13 Fire Spirit Auri: Hỏa đạn / Đất bùng cháy
-        O, O,   // 14 Frost Meridan: Bắn uy lực / (nội tại)
-        O, X,   // 15 Alice Gunslinger: Nổ lửa / Ngắm tỉa
-        O, D,   // 16 Witch Morgan: Phép chữa lành / Bí thuật
-        O, S,   // 17 Ninja Kaiden: Phóng phi tiêu / Bom khói
+        B, B,   // 13 Fire Spirit Auriel: Hỏa đạn / Đất bùng cháy (thiêu đốt)
+        O, O,   // 14 Frost Meridan: Bắn uy lực / Mưa tên (nội tại)
+        O, X,   // 15 Alice Gunslinger: Nổ lửa / Ngắm tỉa (kết liễu)
+        H, A,   // 16 Witch Morgan: Phép chữa lành / Bí thuật (tốc đánh & công)
+        K, G,   // 17 Ninja Kaiden: Phóng phi tiêu (chảy máu) / Bom khói (khiên/né)
         O, S,   // 18 Wizard Gundarf: Tia chớp / Giật sét khổng lồ
-        C, C,   // 19 Doctor Vex: Độc dược / Đại dịch bệnh
-        O, O,   // 20 Sword Fish Taiki: Chém rộng / Lốc xoáy kiếm
-        O, H,   // 21 St.Lucia: Cầu nguyện / Thanh tẩy
-        S, D,   // 22 Valkyrie Arael: Ánh sáng trừng phạt / Hào quang nữ thần
-        O, R,   // 23 Yoku: Cột năng lượng / Chuyển đổi trạng thái
-        X, O,   // 24 Pike Thrust: Đâm xuyên / (nội tại)
+        P, P,   // 19 Doctor Vex: Độc dược / Đại dịch bệnh (trúng độc)
+        O, T,   // 20 Sword Fish Taiki: Chém rộng / Lốc xoáy kiếm (khiêu khích)
+        V, Q,   // 21 St.Lucia: Cầu nguyện / Thanh tẩy
+        S, Q,   // 22 Valkyrie Arael: Ánh sáng trừng phạt / Hào quang nữ thần (thanh tẩy)
+        O, R,   // 23 Yoku: Cột năng lượng / Chuyển đổi trạng thái (cuồng nộ)
+        X, O,   // 24 Pike Thrust: Đâm xuyên / Huấn luyện (nội tại)
         R, L,   // 25 Berserker Uld: Điên loạn / Cuồng sát
-        O, T,   // 26 Warrior Ivarr: Chém lửa / Siêu chống chịu
-        O, D,   // 27 Taoist Laozi: Liên hoàn kích / Bất khả xâm phạm
+        B, T,   // 26 Warrior Ivarr: Chém lửa (cháy) / Siêu chống chịu (khiêu khích)
+        H, G,   // 27 Taoist Laozi: Liên hoàn kích / Bất khả xâm phạm (khiên bất tử)
         S, T,   // 28 Hammer Grimli: Búa bổ / Khiêu chiến
-        S, S,   // 29 Winter: Vụ nổ băng giá / Mưa băng
-        O, O,   // 30 Dancer Luna: Ném quạt / Quạt quay
-        S, O,   // 31 Poseidon: Sóng thần / Bão tố
+        F, F,   // 29 Winter: Vụ nổ băng giá / Mưa băng (đóng băng)
+        O, K,   // 30 Dancer Luna: Ném quạt / Quạt quay (chảy máu)
+        F, S,   // 31 Poseidon: Sóng thần (lạnh) / Bão tố (choáng)
         O, S,   // 32 Monka: Nộ long cước / Đại địa chấn
-        R, D,   // 33 Panda Jianjun: Cuồng đao / Rừng trúc
-        X, O,   // 34 Huntress Itzel: Xuyên táo / Bão giáo
-        O, R,   // 35 Druid Bakhul: Vuốt hoang dã / Linh hồn hoang dã
-        H, O,   // 36 Boomerang: Đặc tính tự nhiên / Boomerang cháy rực
+        R, C,   // 33 Panda Jianjun: Cuồng đao / Rừng trúc (nguyền)
+        P, P,   // 34 Huntress Itzel: Xuyên táo / Bão giáo (độc)
+        K, M,   // 35 Druid Bakhul: Vuốt hoang dã (chảy máu) / Linh hồn hoang dã (triệu hồi)
+        O, B,   // 36 Boomerang: Đặc tính tự nhiên / Boomerang cháy rực (cháy)
         O, A,   // 37 Spear Man Leo: Ném lao / Trái tim dũng cảm
-        S, O,   // 38 Monkey King: Gậy thần / (nội tại)
-        O, C,   // 39 Dragon Archer: Tên nổ / Hơi thở của rồng
-        O, S,   // 40 Cannon Girl: Pháo lan rộng / Bom băng
-        S, C,   // 41 Elementalist: Lửa và băng / Bậc thầy nguyên tố
-        O, O,   // 42 Sword Saint: Kiếm bay / Bão kiếm
-        X, S,   // 43 Pirate: Phát bắn yếu huyệt / Mưa bom
-        X, A,   // 44 King Arthur: Nhát chém hủy diệt / Khích lệ nâng cấp
-        O, S,   // 45 Mechaman: Tên lửa đuổi / Ngục tù sấm sét
-        O, L,   // 46 Dark Blade: Bão kiếm / Bóng ma
-        X, C,   // 47 Joker: Lá bài tử thần / Trò hề ma quái
-        T, H,   // 48 Treant: Gọi đệ cây / Cây cối bành trướng
-        S, A,   // 49 Knight Cavalry: Đập hai lần / Cổ vũ đầu chiến tuyến
-        O, S,   // 50 Demon Brush: Nét bút quỷ / Mực đen phong ấn
-        C, O,   // 51 Poison Rose: Mưa hoa hồng độc / Gai độc
-        X, C,   // 52 Void Knight: Chém hư không / Vực thẳm nuốt chửng
-        X, L,   // 53 Death Reaper: Lưỡi hái tử thần / Gặt linh hồn
-        S, T,   // 54 Shield Knight: Khiên chấn động / Tường thành bất diệt
-        O, S,   // 55 Krixa-0: Pháo plasma / Tên lửa chùm
+        S, M,   // 38 Monkey King: Gậy thần (choáng) / Lệnh Đế Vương (triệu hồi phân thân!)
+        B, B,   // 39 Dragon Archer: Tên nổ / Hơi thở của rồng (thiêu đốt)
+        F, F,   // 40 Cannon Girl: Pháo lan rộng / Bom băng (đóng băng)
+        B, F,   // 41 Elementalist: Lửa và băng / Bậc thầy nguyên tố
+        K, O,   // 42 Sword Saint: Kiếm bay (chảy máu) / Bão kiếm
+        C, F,   // 43 Pirate: Phát bắn yếu huyệt / Mưa bom (làm chậm)
+        S, A,   // 44 King Arthur: Nhát chém hủy diệt (choáng) / Khích lệ nâng cấp
+        G, S,   // 45 Mechaman: Tên lửa đuổi (khiên chắn) / Ngục tù sấm sét (choáng)
+        K, M,   // 46 Dark Blade: Bão kiếm (chảy máu) / Bóng ma (triệu hồi phân thân!)
+        F, S,   // 47 Joker: Ném bài (làm chậm) / Hòm bất ngờ (choáng)
+        M, M,   // 48 Treant: Gọi đệ cây / Cây cối bành trướng (triệu hồi đệ cây!)
+        S, Q,   // 49 Knight Cavalry: Đập hai lần / Cổ vũ đầu chiến tuyến (thanh tẩy)
+        K, C,   // 50 Demon Brush: Mực máu (chảy máu) / Ngạ quỷ (nguyền)
+        S, P,   // 51 Poison Rose: Lời nguyền hoa hồng (choáng) / Gai độc (độc)
+        P, X,   // 52 Void Knight: Đâm xuyên không gian (độc) / Sức mạnh hư vô (kết liễu)
+        L, G,   // 53 Death Reaper: Thu thập linh hồn (hút máu) / Vượt qua tử thần (khiên bất tử)
+        G, T,   // 54 Shield Knight: Khiên nổ (khiên chắn) / Phòng thủ tuyệt đối (khiêu khích)
+        S, S,   // 55 Krixa-0: Cú đấm sấm sét (choáng) / Điện từ (choáng)
+    };
+
+    // ---------------------------------------------------------------------
+    // 15 KỸ NĂNG CHỦ ĐỘNG + 15 NỘI TẠI CỦA 15 THÚ CƯNG (chuẩn PetConfig5001..5015 + Skills_vi)
+    // ---------------------------------------------------------------------
+    public static final byte PPAS_ATK = 0, PPAS_HP = 1, PPAS_DMG_RED = 2, PPAS_GOLD = 3,
+        PPAS_WOOD = 4, PPAS_LIFESTEAL = 5, PPAS_SPEED = 6, PPAS_MEAT = 7,
+        PPAS_CRYSTAL = 8, PPAS_EVASION = 9, PPAS_CRIT = 10, PPAS_CRIT_DMG = 11, PPAS_ATK_SPD = 12;
+
+    public static final String[] PET_ACT_NAMES = {
+        "Cầu lửa", "Bật Khiên", "Đòn chí mạng", "Tia laser", "Chia sẻ sống",
+        "Chia nhỏ", "Tấn công!", "Hồi máu!", "Lưới nhện", "Pháo choáng",
+        "Địa chấn", "Chảy máu", "Đóng băng!", "Cháy!", "Giật!"
+    };
+    public static final String[] PET_PAS_NAMES = {
+        "+Công đội", "-ST nhận", "+Vàng rương", "x2 Gỗ chặt", "+Hút máu",
+        "-ST cố định", "+Máu đội", "+Tốc chạy", "+Công đội", "x2 Thịt rơi",
+        "x2 Đá mỏ", "+Né tránh", "+Tỉ lệ CM", "+ST Chí mạng", "+Tốc đánh"
+    };
+    public static final byte[] PET_PAS_KIND = {
+        PPAS_ATK, PPAS_DMG_RED, PPAS_GOLD, PPAS_WOOD, PPAS_LIFESTEAL,
+        PPAS_DMG_RED, PPAS_HP, PPAS_SPEED, PPAS_ATK, PPAS_MEAT,
+        PPAS_CRYSTAL, PPAS_EVASION, PPAS_CRIT, PPAS_CRIT_DMG, PPAS_ATK_SPD
+    };
+    public static final byte[] PET_ACT_VFX = {
+        3, 10, 10, 8, 4,
+        10, 9, 4, 6, 8,
+        9, 7, 6, 3, 5
     };
 
     private static void applySkillFixes() {
@@ -453,6 +528,13 @@ public final class DataStore {
             if (SKILL_FIXES[i][2] != null) heroSkill1Name[h] = (String) SKILL_FIXES[i][2];
             if (SKILL_FIXES[i][3] != null) heroSkill2Name[h] = (String) SKILL_FIXES[i][3];
         }
+        // Sửa tầm đánh 3 tướng mới cận chiến chuẩn HeroConfig Android gốc + cho Monkey King chủ động gọi phân thân
+        if (heroCount > 55) {
+            if (heroName[52].startsWith("Void"))   { heroIsRanged[52] = 0; heroRange[52] = 36; }
+            if (heroName[53].startsWith("Death"))  { heroIsRanged[53] = 0; heroRange[53] = 42; }
+            if (heroName[55].startsWith("Krixa"))  { heroIsRanged[55] = 0; heroRange[55] = 38; }
+            if (heroName[38].startsWith("Monkey")) { heroSk2Passive[38] = 0; heroSk2Vfx[38] = 10; heroSk2Cd[38] = 360; }
+        }
         // Suy ra nhãn vai trò thực tế & chuỗi hiệu ứng gọn từ chính bộ chiêu gốc (0 cấp phát khi vẽ)
         heroFxDesc = new String[heroCount];
         for (int h = 0; h < heroCount; h++) {
@@ -460,11 +542,13 @@ public final class DataStore {
             int f2 = heroSk2Fx[h] & 0xFF;
             boolean heal1 = ((heroSk1Vfx[h] & 0xFF) == 4);
             if (f1 == FX_TAUNT || f2 == FX_TAUNT) heroRole[h] = "Đỡ đòn";
-            else if (heal1 || f1 == FX_TEAM_HOT || f2 == FX_TEAM_HOT) heroRole[h] = "Hỗ trợ";
-            else if (f1 == FX_TEAM_DEF || f2 == FX_TEAM_DEF) heroRole[h] = "Hộ vệ";
+            else if (heal1 || f1 == FX_TEAM_HOT || f2 == FX_TEAM_HOT || f1 == FX_REVIVE || f2 == FX_REVIVE || f1 == FX_CLEANSE || f2 == FX_CLEANSE) heroRole[h] = "Hỗ trợ";
+            else if (f1 == FX_SHIELD || f2 == FX_SHIELD || f1 == FX_TEAM_DEF || f2 == FX_TEAM_DEF) heroRole[h] = "Hộ vệ";
+            else if (f1 == FX_SUMMON || f2 == FX_SUMMON) heroRole[h] = "Triệu hồi";
             else if (f1 == FX_EXECUTE || f2 == FX_EXECUTE || f1 == FX_LIFESTEAL || f2 == FX_LIFESTEAL) heroRole[h] = "Sát thủ";
             else if (f1 == FX_RAGE || f2 == FX_RAGE) heroRole[h] = "Đấu sĩ";
-            else if (f1 == FX_CURSE || f2 == FX_CURSE || f1 == FX_STUN || f2 == FX_STUN) heroRole[h] = (heroGroup[h] == 2) ? "Pháp sư" : "Khống chế";
+            else if (f1 == FX_FREEZE || f2 == FX_FREEZE || f1 == FX_CURSE || f2 == FX_CURSE || f1 == FX_STUN || f2 == FX_STUN) heroRole[h] = (heroGroup[h] == 2) ? "Pháp sư" : "Khống chế";
+            else if (f1 == FX_BURN || f2 == FX_BURN || f1 == FX_POISON || f2 == FX_POISON) heroRole[h] = (heroGroup[h] == 2) ? "Pháp sư" : "Xạ thủ";
             else if (heroIsRanged[h] != 0) heroRole[h] = (heroGroup[h] == 2) ? "Pháp sư" : "Xạ thủ";
             else heroRole[h] = "Chiến binh";
 
@@ -705,7 +789,7 @@ public final class DataStore {
             curMapImg = Image.createImage("/maps/m" + mapId + ".png");
             curMapId = mapId;
         } catch (Throwable t) {
-            for (int i = 0; i < 12; i++) vfxStrips[i] = null;
+            for (int i = 0; i < VFX_STRIP_COUNT; i++) vfxStrips[i] = null;
             System.gc();
             try {
                 curMapImg = Image.createImage("/maps/m" + mapId + ".png");
@@ -733,7 +817,8 @@ public final class DataStore {
                 }
             }
         }
-        if (loaded >= 4 && oldestIdx >= 0) {
+        // Giữ tối đa 8 dải VFX (đủ cả 6 tướng tung chiêu khác nhau đồng thời -> 0 thrashing PNG ở 60 FPS!)
+        if (loaded >= 8 && oldestIdx >= 0) {
             vfxStrips[oldestIdx] = null;
         }
         try {
@@ -761,7 +846,7 @@ public final class DataStore {
         curMenuBg = null;
         curMenuBgKind = BG_NONE;
         // Giải phóng các dải VFX chiến đấu tạm thời khi mở Menu toàn màn hình để giữ đỉnh RAM S60v3 luôn < 3.5 MB!
-        for (int i = 0; i < 12; i++) {
+        for (int i = 0; i < VFX_STRIP_COUNT; i++) {
             if (i != 0 && i != 10) vfxStrips[i] = null;
         }
         for (int i = 0; i < enemyCount; i++) {
@@ -807,7 +892,6 @@ public final class DataStore {
     public static void freeMenuAssets() {
         curMenuBg = null;
         curMenuBgKind = BG_NONE;
-        System.gc();
         imgEqIcons = null;
         imgColIcons = null;
     }
@@ -857,7 +941,8 @@ public final class DataStore {
                 }
             }
         }
-        if (loaded >= 7 && oldestIdx >= 0) {
+        // Giữ tối đa 13 sheet tướng (6 đội ta + 6 đội PvP/Tháp + 1 xem trước -> loại bỏ 360 PNG decode/giây ở 60 FPS!)
+        if (loaded >= 13 && oldestIdx >= 0) {
             heroSheetCache[oldestIdx] = null;
         }
         try {
@@ -932,7 +1017,7 @@ public final class DataStore {
     }
 
     public static boolean isTownZone(int zIdx) {
-        return zIdx == 0 || zIdx == 10 || zIdx == 15;
+        return zIdx == 0;
     }
 
     /** Phẩm chất hiển thị 0..4 của Anh hùng (Tướng Thức tỉnh Lv.71..80 lên bậc 4 Đỏ-Vàng VIP nhất!). */
@@ -949,6 +1034,34 @@ public final class DataStore {
         int c = 0;
         for (int i = 0; i < BAG_SIZE; i++) if (bagEqId[i] >= 0) c++;
         return c;
+    }
+
+    /** Trả về true nếu trong túi có ít nhất 1 món mạnh hơn món đang mặc (dùng cho chấm đỏ thông minh trên Menu). */
+    public static boolean hasStrongerBagEquipment() {
+        for (int b = 0; b < BAG_SIZE; b++) {
+            int bid = bagEqId[b];
+            if (bid < 0 || bid >= eqCount) continue;
+            int slot = eqSlot[bid] & 0xFF;
+            if (slot > 6) slot = 0;
+            int curEq = (slot == 6) ? equippedRing : equipped[slot];
+            int curSc = (curEq >= 0) ? scoreEquipmentPiece(curEq, eqSlotRarity[slot] & 0xFF, eqSlotEnhLv[slot] & 0xFF, eqSlotSubVal[slot] & 0xFF) : -1;
+            int bagSc = scoreEquipmentPiece(bid, bagRarity[b] & 0xFF, bagEnhLv[b] & 0xFF, bagSubVal[b] & 0xFF);
+            if (bagSc > curSc) return true;
+        }
+        return false;
+    }
+
+    /** Trả về true nếu có Nhiệm vụ Ngày / Tuần / Rương Mốc Tuần / Battle Pass đang chờ nhận thưởng. */
+    public static boolean hasAnyQuestNotification() {
+        for (int i = 0; i < 5; i++) {
+            if (dailyClaimed[i] == 0 && dailyProg[i] >= UIRenderer.DAILY_REQS[i]) return true;
+            if (weeklyClaimed[i] == 0 && weeklyProg[i] >= UIRenderer.WEEKLY_REQS[i]) return true;
+            int needPts = (i + 1) * 20;
+            if ((weeklyBoxMask & (1 << i)) == 0 && weeklyPts >= needPts) return true;
+        }
+        int bpLv = 1 + (bpExp / 100);
+        if (bpLv > 30) bpLv = 30;
+        return bpClaimedLv < bpLv;
     }
 
     public static int addDroppedEquipmentToBag(int eqId, int rarity, int subType, int subVal) {
@@ -1090,7 +1203,12 @@ public final class DataStore {
             }
         }
         if (activePet >= 0 && activePet < petCount && petLv[activePet] > 0) {
-            pct += (petHpPct[activePet] & 0xFF) + (petLv[activePet] - 1) * 3 + (petAwaken[activePet] & 0xFF) * 6;
+            int pLv = petLv[activePet] & 0xFF;
+            int pAwk = petAwaken[activePet] & 0xFF;
+            pct += (petHpPct[activePet] & 0xFF) + (pLv - 1) * 3 + pAwk * 6;
+            if (activePet < PET_PAS_KIND.length && PET_PAS_KIND[activePet] == PPAS_HP) {
+                pct += 8 + pLv + pAwk * 3;
+            }
         }
         for (int s = 0; s < 7; s++) {
             int eid = (s == 6) ? equippedRing : equipped[s];
@@ -1124,7 +1242,12 @@ public final class DataStore {
             }
         }
         if (activePet >= 0 && activePet < petCount && petLv[activePet] > 0) {
-            pct += (petAtkPct[activePet] & 0xFF) + (petLv[activePet] - 1) * 3 + (petAwaken[activePet] & 0xFF) * 6;
+            int pLv = petLv[activePet] & 0xFF;
+            int pAwk = petAwaken[activePet] & 0xFF;
+            pct += (petAtkPct[activePet] & 0xFF) + (pLv - 1) * 3 + pAwk * 6;
+            if (activePet < PET_PAS_KIND.length && PET_PAS_KIND[activePet] == PPAS_ATK) {
+                pct += 8 + pLv + pAwk * 3;
+            }
         }
         for (int s = 0; s < 7; s++) {
             int eid = (s == 6) ? equippedRing : equipped[s];
@@ -1144,7 +1267,7 @@ public final class DataStore {
                 int base = eqHp[id];
                 int enh = eqSlotEnhLv[s] & 0xFF;
                 int rar = eqSlotRarity[s] & 0xFF;
-                flat += base + (base * (enh * 12 + rar * 15)) / 100 + enh * 18;
+                flat += base + (base * (enh * 12 + rar * 15)) / 100 + (base > 0 ? enh * 18 : 0);
             }
         }
         return flat;
@@ -1158,7 +1281,7 @@ public final class DataStore {
                 int base = eqAtk[id];
                 int enh = eqSlotEnhLv[s] & 0xFF;
                 int rar = eqSlotRarity[s] & 0xFF;
-                flat += base + (base * (enh * 12 + rar * 15)) / 100 + enh * 4;
+                flat += base + (base * (enh * 12 + rar * 15)) / 100 + (base > 0 ? enh * 4 : 0);
             }
         }
         return flat;
@@ -1218,22 +1341,23 @@ public final class DataStore {
     }
 
     private static void ensureStatsCached() {
-        sanitizeSquad();
         if (!statsDirty) return;
+        sanitizeSquad();
         statsDirty = false;
         int hpFlat = getEquippedHpFlat();
         int atkFlat = getEquippedAtkFlat();
 
-        int[] grpHpPct = new int[4];
-        int[] grpAtkPct = new int[4];
         for (int g = 1; g <= 3; g++) {
-            grpHpPct[g] = getCollectionHpBonusPct(g);
-            grpAtkPct[g] = getCollectionAtkBonusPct(g);
+            tmpGrpHpPct[g] = getCollectionHpBonusPct(g);
+            tmpGrpAtkPct[g] = getCollectionAtkBonusPct(g);
         }
 
         int eqCritBonus = (stBranch2Lv[3] & 0xFF) * 2;
         int ls = 0;
         int ev = 0;
+        int dmgRed = 0;
+        int critDmg = 170;
+        int atkSpd = 100;
         for (int s = 0; s < 7; s++) {
             int id = (s == 6) ? equippedRing : equipped[s];
             if (id >= 0 && id < eqCount) {
@@ -1248,8 +1372,23 @@ public final class DataStore {
         for (int c = 0; c < colCount; c++) {
             if (colLv[c] > 0 && colStatType[c] == 3) eqCritBonus += colBonusPct[c] * colLv[c];
         }
-        cachedSquadLifesteal = ls > 45 ? 45 : ls;
-        cachedSquadEvasion = ev > 40 ? 40 : ev;
+        // Cộng Nội tại chiến đấu của Thú cưng đang theo sau (chuẩn PetConfig5001..5015!)
+        if (activePet >= 0 && activePet < petCount && activePet < PET_PAS_KIND.length && petLv[activePet] > 0) {
+            int pLv = petLv[activePet] & 0xFF;
+            int pAwk = petAwaken[activePet] & 0xFF;
+            int pKind = PET_PAS_KIND[activePet];
+            if (pKind == PPAS_DMG_RED) dmgRed += 8 + (pLv >> 2) + pAwk * 2;
+            else if (pKind == PPAS_LIFESTEAL) ls += 6 + (pLv >> 2) + pAwk;
+            else if (pKind == PPAS_EVASION) ev += 6 + (pLv >> 2) + pAwk;
+            else if (pKind == PPAS_CRIT) eqCritBonus += 6 + (pLv >> 2) + pAwk;
+            else if (pKind == PPAS_CRIT_DMG) critDmg += 20 + pLv + pAwk * 4;
+            else if (pKind == PPAS_ATK_SPD) atkSpd += 12 + (pLv >> 1) + pAwk * 2;
+        }
+        cachedSquadLifesteal = ls > 50 ? 50 : ls;
+        cachedSquadEvasion = ev > 45 ? 45 : ev;
+        cachedSquadDmgRed = dmgRed > 30 ? 30 : dmgRed;
+        cachedSquadCritDmg = critDmg > 260 ? 260 : critDmg;
+        cachedSquadAtkSpd = atkSpd > 150 ? 150 : atkSpd;
 
         for (int h = 0; h < heroCount; h++) {
             int lv = heroLv[h] > 0 ? heroLv[h] : 1;
@@ -1257,23 +1396,52 @@ public final class DataStore {
             if (grp < 1 || grp > 3) grp = 1;
             int awkHp = (lv > 70) ? ((lv - 70) * 140) : 0;
             int awkAtk = (lv > 70) ? ((lv - 70) * 28) : 0;
-            int rawHp = heroBaseHp[h] + (lv - 1) * heroHpPerLv[h] + awkHp + hpFlat;
-            int rawAtk = heroBaseAtk[h] + (lv - 1) * heroAtkPerLv[h] + awkAtk + atkFlat;
-            cachedHeroMaxHp[h] = (rawHp * (100 + grpHpPct[grp])) / 100;
-            cachedHeroAtk[h] = (rawAtk * (100 + grpAtkPct[grp])) / 100;
+            long rawHp = (long) heroBaseHp[h] + (long) (lv - 1) * heroHpPerLv[h] + awkHp + hpFlat;
+            long rawAtk = (long) heroBaseAtk[h] + (long) (lv - 1) * heroAtkPerLv[h] + awkAtk + atkFlat;
+            long fHp = (rawHp * (100L + tmpGrpHpPct[grp])) / 100L;
+            long fAtk = (rawAtk * (100L + tmpGrpAtkPct[grp])) / 100L;
+            cachedHeroMaxHp[h] = fHp > 99999999L ? 99999999 : (int) fHp;
+            cachedHeroAtk[h] = fAtk > 9999999L ? 9999999 : (int) fAtk;
             int cr = (heroCrit[h] & 0xFF) + eqCritBonus;
             cachedHeroCrit[h] = (byte) (cr > 85 ? 85 : cr);
         }
 
-        int pwr = 0;
+        long pwr = 0L;
         int maxS = maxSquadSlots();
         for (int i = 0; i < maxS; i++) {
             int h = squad[i];
             if (h >= 0 && h < heroCount && heroLv[h] > 0) {
-                pwr += cachedHeroAtk[h] * 4 + cachedHeroMaxHp[h] / 3 + heroLv[h] * 20;
+                pwr += (long) cachedHeroAtk[h] * 4L + (long) cachedHeroMaxHp[h] / 3L + (long) heroLv[h] * 20L;
             }
         }
-        cachedSquadPower = pwr;
+        cachedSquadPower = pwr > MAX_RESOURCE ? MAX_RESOURCE : (int) pwr;
+    }
+
+    public static int getSquadDmgReductionPct() {
+        ensureStatsCached();
+        return cachedSquadDmgRed;
+    }
+
+    public static int getSquadCritDmgPct() {
+        ensureStatsCached();
+        return cachedSquadCritDmg;
+    }
+
+    public static int getSquadAtkSpdPct() {
+        ensureStatsCached();
+        return cachedSquadAtkSpd;
+    }
+
+    public static boolean hasPetSpeedBonus() {
+        return activePet >= 0 && activePet < petCount && activePet < PET_PAS_KIND.length
+            && petLv[activePet] > 0 && PET_PAS_KIND[activePet] == PPAS_SPEED;
+    }
+
+    public static int getPetPassiveDropChancePct(byte pasKind) {
+        if (activePet < 0 || activePet >= petCount || activePet >= PET_PAS_KIND.length) return 0;
+        if (petLv[activePet] <= 0 || PET_PAS_KIND[activePet] != pasKind) return 0;
+        int ch = 22 + (petLv[activePet] & 0xFF) + (petAwaken[activePet] & 0xFF) * 4;
+        return ch > 65 ? 65 : ch;
     }
 
     public static int getHeroMaxHp(int hIdx) {
@@ -1368,6 +1536,8 @@ public final class DataStore {
         vipSkipAds = 0;
         battlePassVip = 0;
         darkTowerFloor = 1;
+        elemTowerFloor[0] = 1; elemTowerFloor[1] = 1; elemTowerFloor[2] = 1;
+        activeTowerType = 0;
         pvpRankPts = 1000;
         bestWorldBossDmg = 0;
         worldDifficultyLv = 1;
@@ -1416,7 +1586,11 @@ public final class DataStore {
         for (int i = 0; i < 5; i++) {
             dailyProg[i] = 0;
             dailyClaimed[i] = 0;
+            weeklyProg[i] = 0;
+            weeklyClaimed[i] = 0;
         }
+        weeklyPts = 0;
+        weeklyBoxMask = 0;
         bpExp = 0;
         bpClaimedLv = 0;
         dungeonDiff = 0;
@@ -1616,6 +1790,14 @@ public final class DataStore {
             dos.writeBoolean(bgmEnabled);
             dos.writeBoolean(sfxEnabled);
             dos.writeByte(modAutoFarmMode);
+            // Phần mở rộng v3.8 (tương thích ngược hoàn toàn với file save cũ)
+            for (int i = 0; i < 3; i++) dos.writeInt(elemTowerFloor[i]);
+            for (int i = 0; i < 5; i++) {
+                dos.writeShort(weeklyProg[i]);
+                dos.writeByte(weeklyClaimed[i]);
+            }
+            dos.writeInt(weeklyPts);
+            dos.writeInt(weeklyBoxMask);
             dos.flush();
 
             byte[] payload = bos.toByteArray();
@@ -1740,8 +1922,25 @@ public final class DataStore {
             bgmEnabled = dis.readBoolean();
             sfxEnabled = dis.readBoolean();
             modAutoFarmMode = (dis.available() > 0) ? (dis.readByte() & 3) : 0;
+            if (dis.available() >= 35) {
+                for (int i = 0; i < 3; i++) {
+                    int fl = dis.readInt();
+                    elemTowerFloor[i] = fl < 1 ? 1 : (fl > 999 ? 999 : fl);
+                }
+                for (int i = 0; i < 5; i++) {
+                    weeklyProg[i] = dis.readShort();
+                    weeklyClaimed[i] = dis.readByte();
+                }
+                weeklyPts = dis.readInt();
+                weeklyBoxMask = dis.readInt();
+            } else {
+                elemTowerFloor[0] = elemTowerFloor[1] = elemTowerFloor[2] = 1;
+                for (int i = 0; i < 5; i++) { weeklyProg[i] = 0; weeklyClaimed[i] = 0; }
+                weeklyPts = 0;
+                weeklyBoxMask = 0;
+            }
             dis.close();
-            if (squad[0] < 0) squad[0] = 0;
+            sanitizeSquad();
             markStatsDirty();
             return true;
         } catch (Exception e) {

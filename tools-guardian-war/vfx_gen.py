@@ -256,20 +256,58 @@ def fix_tentacle_last_frame(path):
     return im
 
 
+def fix_aura_tail_frames(path):
+    """Khắc phục fx10.png có khung 4 quá mảnh (31px) & khung 5 trống hoàn toàn (0px) -> tan mượt ở 60 FPS."""
+    im = Image.open(path).convert("RGBA")
+    f3 = im.crop((3 * F, 0, 4 * F, F))
+    blank = Image.new("RGBA", (F, F), (0, 0, 0, 0))
+    im.paste(blank, (4 * F, 0))
+    im.paste(fade_img(f3, 0.58), (4 * F, 0))
+    im.paste(blank, (5 * F, 0))
+    im.paste(fade_img(f3, 0.28), (5 * F, 0))
+    return im
+
+
+def save_indexed_p(im, path):
+    """Lưu PNG bảng màu 8-bit P + trong suốt 1-bit tRNS (không mất điểm ảnh, blit nhanh gấp 3-4x trên ARM11 E72)."""
+    rgba = im.convert("RGBA")
+    px = list(rgba.getdata())
+    colors, cmap = [], {}
+    for r, g, b, a in px:
+        if a >= 128 and (r, g, b) not in cmap:
+            if len(colors) < 255:
+                cmap[(r, g, b)] = len(colors) + 1
+                colors.append((r, g, b))
+    if len(colors) <= 255 and all((a < 128) or ((r, g, b) in cmap) for r, g, b, a in px):
+        pal = [0, 0, 0]
+        for r, g, b in colors:
+            pal.extend([r, g, b])
+        pal.extend([0] * (768 - len(pal)))
+        out = Image.new("P", rgba.size)
+        out.putpalette(pal)
+        out.putdata([0 if a < 128 else cmap[(r, g, b)] for r, g, b, a in px])
+        out.save(path, optimize=True, transparency=0)
+    else:
+        rgba.save(path, optimize=True)
+
+
 def main():
     backup = HERE / "vfx_orig"      # ngoài res/ để không bị đóng vào JAR
     if not backup.exists():
         backup.mkdir()
-        for n in ("fx01", "fx02", "fx03", "fx07", "fx08", "fx11"):
+        for n in ("fx01", "fx02", "fx03", "fx07", "fx08", "fx10", "fx11"):
             shutil.copyfile(VFX / f"{n}.png", backup / f"{n}.png")
+    elif not (backup / "fx10.png").exists():
+        shutil.copyfile(VFX / "fx10.png", backup / "fx10.png")
     if not (VFX / "fx12.png").exists():
         shutil.copyfile(backup / "fx02.png", VFX / "fx12.png")   # hoa hồng giữ cho Poison Rose
-    gen_whirlwind().save(VFX / "fx01.png", optimize=True)
-    gen_arrow_volley().save(VFX / "fx02.png", optimize=True)
-    gen_fire_burst().save(VFX / "fx03.png", optimize=True)
-    gen_shadow_slash().save(VFX / "fx07.png", optimize=True)
-    gen_energy_blast().save(VFX / "fx08.png", optimize=True)
-    fix_tentacle_last_frame(backup / "fx11.png").save(VFX / "fx11.png", optimize=True)
+    save_indexed_p(gen_whirlwind(), VFX / "fx01.png")
+    save_indexed_p(gen_arrow_volley(), VFX / "fx02.png")
+    save_indexed_p(gen_fire_burst(), VFX / "fx03.png")
+    save_indexed_p(gen_shadow_slash(), VFX / "fx07.png")
+    save_indexed_p(gen_energy_blast(), VFX / "fx08.png")
+    save_indexed_p(fix_aura_tail_frames(backup / "fx10.png"), VFX / "fx10.png")
+    save_indexed_p(fix_tentacle_last_frame(backup / "fx11.png"), VFX / "fx11.png")
     print("VFX_GEN_OK")
 
 

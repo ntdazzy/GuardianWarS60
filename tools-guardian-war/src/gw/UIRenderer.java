@@ -80,12 +80,20 @@ public final class UIRenderer {
     };
     public static final String[] RAID_BUFF_VALS = {
         "+25% Công", "+15% Chí mạng", "+60% Máu",
-        "-25% Hồi chiêu", "+25% Giáp", "Hồi đầy đội"
+        "-25% Hồi chiêu", "+25% Giáp", "Hồi +15% Giáp"
+    };
+
+    // 4 Tháp Thử Thách (khớp đúng heroGroup: 1=Sức mạnh, 2=Trí tuệ, 3=Nhanh nhẹn!)
+    public static final String[] TOWER_NAMES = {
+        "Tháp bóng tối", "Tháp Sức mạnh", "Tháp Trí tuệ", "Tháp Nhanh nhẹn"
+    };
+    public static final String[] TOWER_SHORT_NAMES = {
+        "Tháp tối", "Tháp SM", "Tháp TT", "Tháp NN"
     };
 
     // Cửa hàng gốc 3 Tab (Mở khóa Miễn phí 100%)
     public static final String[] SHOP_PACK_NAMES = {
-        "Gói khởi đầu Kaiser",
+        "Gói khởi đầu King Arthur",
         "Đặc quyền Trại VIP",
         "Battle Pass Cao cấp",
         "Gói Thánh nữ Renna",
@@ -102,6 +110,10 @@ public final class UIRenderer {
         { 6,  90,  6,  90,   1025 },
         { 11, 350, 12, 80,   0    }
     };
+    private static final String[] SHOP_PACK_V1 = { "+60", "+800", "+80", "+70", "+90", "+90", "+350" };
+    private static final String[] SHOP_PACK_V2 = { "+3500", "+15", "+3000", "+600", "+90", "+90", "+80" };
+    private static final String[] SHOP_RES_V1  = { "+12K", "+60K", "+12K", "+6000", "+30" };
+    private static final String[] SHOP_RES_V2  = { "", "", "", "+2500", "+120" };
 
     public static final String[] SHOP_CHEST_NAMES = {
         "Hòm đồng", "Hòm bạc", "Hòm hoàng kim", "Hòm thú cưng", "Hòm thần thoại"
@@ -133,6 +145,42 @@ public final class UIRenderer {
     };
     public static final int[] DAILY_REQS = { 10, 15, 1, 2, 1 };
     public static final int[] DAILY_GEMS = { 60, 60, 80, 80, 100 };
+
+    // 5 Nhiệm vụ Hàng tuần (chuẩn WeeklyQuestConfig + 5 Rương mốc 20/40/60/80/100 điểm!)
+    public static final String[] WEEKLY_NAMES = {
+        "Tiêu diệt 150 quái",
+        "Hạ gục 5 Đại Boss",
+        "Thu thập 120 Gỗ/Đá",
+        "Chiêu mộ 10 lần",
+        "Tham gia 8 Thách thức"
+    };
+    public static final int[] WEEKLY_REQS = { 150, 5, 120, 10, 8 };
+    public static final int[] WEEKLY_GEMS = { 120, 150, 120, 150, 180 };
+
+    // Bảng chuỗi tĩnh Zero-GC cho khung Cường hóa, Ngày điểm danh, Chặt rừng, Giftcode, MOD
+    private static final String[] PLUS_ENH_STRS = {
+        "", "+1", "+2", "+3", "+4", "+5", "+6", "+7", "+8", "+9", "+10",
+        "+11", "+12", "+13", "+14", "+15", "+16", "+17", "+18", "+19", "+20"
+    };
+    private static final String[] DAY_LABELS = {
+        "Ngày 1", "Ngày 2", "Ngày 3", "Ngày 4", "Ngày 5", "Ngày 6", "Ngày 7"
+    };
+    private static final String[] DEFOREST_LABELS = {
+        "Mốc 10 lần", "Mốc 30 lần", "Mốc 60 lần", "Mốc 120 lần", "Mốc 250 lần", "Mốc 500 lần"
+    };
+    private static final String[] DEFOREST_REWS = {
+        "+80 KC +2 Xu", "+150 KC +2 Xu", "+250 KC +2 Xu", "+400 KC +2 Xu", "+700 KC +2 Xu", "+1200 KC +2 Xu"
+    };
+    private static final String[] GIFT_CODE_LABELS = {
+        "CODE: GUARDIAN888", "CODE: CAERLEONVIP", "CODE: PIXELHERO60", "CODE: E72MASTER"
+    };
+    private static final String[] MOD_AUTO_ROWS = {
+        "Auto Farm (Phím 7): Tắt",
+        "Auto Farm (Phím 7): Quái & Gỗ",
+        "Auto Farm (Phím 7): Leo 20 Vùng",
+        "Auto Farm (Phím 7): Cày Phó Bản"
+    };
+    private static final String[] GACHA_MULT_LBL = { "", "x1", "x2", "x3" };
 
     // 4 Mã Giftcode chính chủ nhận quà 1 chạm
     public static final String[] GIFT_CODES = {
@@ -243,8 +291,53 @@ public final class UIRenderer {
 
     private static int cacheLv = -1, cacheGold = -1, cacheGems = -1, cacheMeat = -1, cacheWood = -1, cacheCrystal = -1;
     private static String strLv = "Lv.1", strGold = "0", strGems = "0", strMeat = "0", strWood = "0", strCrystal = "0";
-    private static int cacheSqAliveKey = -1, cacheComboCnt = -1, cacheMineGoldBadge = -1, cacheBagCnt = -1, cachePetEggCnt = -1;
-    private static String strSqAlive = "1 / 1", strCombo = "Combo x3", strMineBadge = "+0";
+    private static int cacheSqAliveKey = -1, cacheComboCnt = -1, cacheMineGoldBadge = -1, cacheBagCnt = -1, cachePetEggCnt = -1, cacheDefTreePct = -1;
+    private static String strSqAlive = "1 / 1", strCombo = "Combo x3", strMineBadge = "+0", strDefTreeHp = "Cây 100%";
+    private static int cacheHubPwr = -1;
+    private static String strHubPwr = "LC: 0";
+    private static int cacheGachaKey = -1, cacheGachaSoftKey = -1;
+    private static String strGachaLv = "", strGachaRate = "", strGachaSoftMid = "";
+    private static int cacheMineGKey = -1, cacheMineCKey = -1, cacheChopsTotal = -1;
+    private static String strMineGLv = "", strMineGStore = "", strMineGCost = "";
+    private static String strMineCLv = "", strMineCStore = "", strMineCCost = "", strChopsTotal = "";
+    private static int cacheTrLv = -1, cacheTrCrys = -1;
+    private static String strTrLv = "", strTrStat = "", strTrCost = "";
+    private static int cacheRostKey = -1, cacheRostResKey = -1;
+    private static String strRostTitle = "", strRostRarLv = "", strRostGrp = "", strRostHp = "", strRostAtk = "", strRostCrit = "";
+    private static String strRostSk2 = "", strRostFx = "", strRostC1 = "", strRostC2 = "";
+    private static int cacheBagDetKey = -1, cacheBagResKey = -1;
+    private static String strBagNm = "", strBagSt = "", strBagEnh = "";
+    private static final int[] cacheRostRowKey = { -1, -1, -1, -1, -1 };
+    private static final String[] strRostRowTitle = new String[5];
+    private static final String[] strRostRowSub = new String[5];
+    private static final int[] cacheMatVal = { -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1 };
+    private static final String[] strMatVal = new String[13];
+    private static int cacheMatCurKey = -1;
+    private static String strMatCur = "";
+    private static final int[] cacheForgeRowKey = { -1, -1, -1, -1, -1, -1 };
+    private static final String[] strForgeTitle = new String[6];
+    private static final String[] strForgeSub = new String[6];
+    private static final String[] strForgeCost1 = new String[6];
+    private static final int[] cacheRingRowKey = { -1, -1, -1, -1 };
+    private static final String[] strRingTitle = new String[4];
+    private static final String[] strRingSub = new String[4];
+    private static final String[] strRingCost = new String[4];
+    private static final int[] cacheTr2Key = { -1, -1, -1, -1, -1, -1 };
+    private static final String[] strTr2Title = new String[6];
+    private static final int[] cachePetRowKey = { -1, -1, -1, -1, -1 };
+    private static final String[] strPetTitle = new String[5];
+    private static final String[] strPetSub = new String[5];
+    private static final String[] strPetCost = new String[5];
+    private static int cacheWmapKey = -1;
+    private static String strWmapDiff = "", strWmapTitle = "", strWmapStat = "", strWmapRescue = "", strWmapBoss = "", strWmapSoft = "";
+    private static int cacheChalKey = -1, cacheMedalKey = -1;
+    private static final String[] strChalTitle = new String[6];
+    private static final String[] strChalSub = new String[6];
+    private static String strChalScrolls = "", strChalSoftMid = "", strMedalPvp = "", strMedalBoss = "";
+    private static int cacheQuestKey = -1;
+    private static String strQTitle = "", strQGem = "", strQGold = "", strQBldg = "", strQWp = "", strQBpTitle = "", strQBpSub = "";
+    private static final String[] strQRow = new String[5];
+    private static final String[] strQSub = new String[5];
 
     private static final String[] TITLE_OPTS = { "Tiếp tục", "Bắt đầu mới", "Hướng dẫn", "Thoát" };
     private static final int[] QUICK_ICONS = { 0, 1, 6, 11 };
@@ -256,7 +349,7 @@ public final class UIRenderer {
     private static final String[] TAB_PET = { "Ấp trứng (0)", "Thú cưng", "Ấn chú" };
     private static final String[] TAB_WMAP = { "Thế giới 1", "Thế giới 2", "Thế giới 3" };
     private static final String[] TAB_CHAL = { "Hầm ngục", "Thử thách", "Đấu trường" };
-    private static final String[] TAB_QUEST = { "Chính tuyến", "Hàng ngày", "Battle Pass" };
+    private static final String[] TAB_QUEST = { "Chính tuyến", "Hàng ngày", "Hàng tuần", "B.Pass" };
     private static final String[] TAB_MINE = { "Mỏ Tự Động", "Thương Nhân Đổi" };
     private static final String[] TAB_EVENT = { "Điểm danh", "Vòng quay", "Chặt rừng", "Giftcode" };
     private static final String[] TAB_SHOP = { "Gói đặc biệt", "Hòm báu", "Tài nguyên" };
@@ -270,7 +363,7 @@ public final class UIRenderer {
     private static final int[] MAT_ICONS = { 0, 1, 2, 3, 4, 5, 7, 10, 11, 12, 13, 14, 15 };
     private static final int[] MAT_VALS_BUF = new int[13];
     private static final String[] MEDAL_ITEMS = {
-        "+30 Mảnh Kaiser (20 HC PvP)",
+        "+30 Mảnh King Arthur (20 HC PvP)",
         "+30 Mảnh Monkey King (20 HH Boss)",
         "+40 Đá Thức Tỉnh (15 HC PvP)",
         "Rương Đồ Thần Thoại (25 HH Boss)"
@@ -553,8 +646,8 @@ public final class UIRenderer {
                 if (sl > 6) sl = 0;
                 g.drawRegion(eqImg, tr * 20, sl * 20, 20, 20, Sprite.TRANS_NONE, x + 5, y + 5, Graphics.TOP | Graphics.LEFT);
             }
-            if (enhLv > 0) {
-                PixFont.drawRight(g, "+" + enhLv, x + 29, y + 15, enhLv >= 10 ? PixFont.COL_GOLD : PixFont.COL_GREEN);
+            if (enhLv > 0 && enhLv < PLUS_ENH_STRS.length) {
+                PixFont.drawRight(g, PLUS_ENH_STRS[enhLv], x + 29, y + 15, enhLv >= 10 ? PixFont.COL_GOLD : PixFont.COL_GREEN);
             }
         }
     }
@@ -903,7 +996,8 @@ public final class UIRenderer {
         int rar = DataStore.heroRarity[hIdx];
         int frags = getCardScaledFrags(slot);
         DataStore.totalGachaSpins++;
-        DataStore.dailyProg[2]++;
+        DataStore.addDailyProg(2, 1);
+        DataStore.addWeeklyProg(3, 1);
         DataStore.bpExp += 25;
 
         if (GuardianWarMIDlet.instance != null) {
@@ -943,7 +1037,7 @@ public final class UIRenderer {
         Image logo = DataStore.getLogoImage();
         if (logo != null) {
             int bob = ((tick >> 4) & 1);
-            g.drawImage(logo, 160, 3 + bob, Graphics.TOP | Graphics.HCENTER);
+            g.drawImage(logo, 160, 14 + bob, Graphics.TOP | Graphics.HCENTER);
         }
 
         drawWoodWindow(g, 92, 124, 136, 94);
@@ -1030,16 +1124,28 @@ public final class UIRenderer {
         }
         PixFont.drawCenter(g, strSqAlive, 33, infoY, PixFont.COL_WHITE);
 
-        // Huy hiệu AUTO FARM AFK đang chạy & Chuỗi COMBO Liên Trảm nổi bật (Zero-GC, không bao giờ cắt chữ)!
+        // Huy hiệu Cây Ước Nguyện (MODE_DEFENSE), AUTO FARM AFK & Chuỗi COMBO Liên Trảm (Zero-GC)!
         int nextBadgeX = 66;
+        if (cv.playMode == GWCanvas.MODE_DEFENSE) {
+            int tp = cv.getDefenseTreeHpPercent();
+            if (tp != cacheDefTreePct) {
+                cacheDefTreePct = tp;
+                strDefTreeHp = "Cây " + tp + "%";
+            }
+            drawWoodSlot(g, nextBadgeX, infoY, 74, 16, tp <= 35);
+            g.setColor(tp > 35 ? 0x2E9E44 : 0xC43224);
+            g.fillRect(nextBadgeX + 2, infoY + 2, (70 * tp) / 100, 12);
+            PixFont.drawCenterClipped(g, strDefTreeHp, nextBadgeX + 37, infoY, 68, PixFont.COL_WHITE);
+            nextBadgeX += 77;
+        }
         int afMode = DataStore.modAutoFarmMode;
-        if (afMode > 0 && afMode < AUTO_FARM_BADGES.length) {
+        if (afMode > 0 && afMode < AUTO_FARM_BADGES.length && nextBadgeX + 108 <= 318) {
             boolean blink = ((cv.tickCount >> 4) & 1) == 0;
             drawWoodSlot(g, nextBadgeX, infoY, 108, 16, blink);
             PixFont.drawCenterClipped(g, AUTO_FARM_BADGES[afMode], nextBadgeX + 54, infoY, 102, blink ? PixFont.COL_GOLD : PixFont.COL_GREEN);
             nextBadgeX += 111;
         }
-        if (cv.comboCount >= 3) {
+        if (cv.comboCount >= 3 && nextBadgeX + 72 <= 318) {
             if (cv.comboCount != cacheComboCnt) {
                 cacheComboCnt = cv.comboCount;
                 strCombo = "Combo x" + cacheComboCnt;
@@ -1065,7 +1171,11 @@ public final class UIRenderer {
                 g.drawRegion(DataStore.imgUiSkin, QUICK_ICONS[qi] * 20, 96, 20, 20, Sprite.TRANS_NONE, 229 + qi * 23, 202, Graphics.TOP | Graphics.LEFT);
             }
         }
-        drawSoftBar(g, "Chiêu mộ", cv.getContextPrompt(), "Menu");
+        String ctxPrompt = cv.getContextPrompt();
+        if (ctxPrompt == null && cv.playMode != GWCanvas.MODE_WORLD && cv.playMode != GWCanvas.MODE_TUTORIAL) {
+            ctxPrompt = "0: Về Làng";
+        }
+        drawSoftBar(g, "Chiêu mộ", ctxPrompt, "Menu");
     }
 
     // =========================================================================
@@ -1114,9 +1224,18 @@ public final class UIRenderer {
     // LƯỚI 12 BIỂU TƯỢNG MENU CHÍNH (4x3 — MỖI Ô RỘNG 75PX KHÔNG BAO GIỜ CẮT CHỮ!)
     // -------------------------------------------------------------------------
     private static void drawHubDockMenu(Graphics g, int tick) {
+        g.setColor(0x160E08);
+        g.fillRect(0, 18, 320, 206);
         drawWoodWindow(g, 2, 20, 316, 202);
-        drawTitleRibbon(g, 160, 22, "LC: " + PixFont.fmtNum(DataStore.getSquadPower()));
+        int pwr = DataStore.getSquadPower();
+        if (pwr != cacheHubPwr) {
+            cacheHubPwr = pwr;
+            strHubPwr = "LC: " + PixFont.fmtNum(pwr);
+        }
+        drawTitleRibbon(g, 160, 22, strHubPwr);
 
+        boolean hasBagUpg = DataStore.hasStrongerBagEquipment();
+        boolean hasQuestNotif = DataStore.hasAnyQuestNotification();
         for (int i = 0; i < 12; i++) {
             int col = i % 4;
             int row = i / 4;
@@ -1129,10 +1248,11 @@ public final class UIRenderer {
                 int bob = (sel && ((tick >> 3) & 1) == 0) ? -1 : 0;
                 g.drawRegion(DataStore.imgUiSkin, i * 20, 96, 20, 20, Sprite.TRANS_NONE, bx + 27, by + 8 + bob, Graphics.TOP | Graphics.LEFT);
             }
-            // Chấm đỏ thông báo thông minh khi có Mỏ đầy / Điểm danh / Nhiệm vụ xong
-            boolean badge = (i == 9 && DataStore.storedMineGold >= 200)
-                || (i == 10 && DataStore.checkInMask < 127)
-                || (i == 2 && DataStore.countBagItems() > 0);
+            // Chấm đỏ thông báo thông minh: Túi có đồ mạnh hơn / Nhiệm vụ & BP xong / Mỏ đầy / Điểm danh
+            boolean badge = (i == 2 && hasBagUpg)
+                || (i == 8 && hasQuestNotif)
+                || (i == 9 && DataStore.storedMineGold >= 200)
+                || (i == 10 && DataStore.checkInMask < 127);
             if (badge) {
                 g.setColor(0xFF3020);
                 g.fillArc(bx + 48, by + 5, 7, 7, 0, 360);
@@ -1176,13 +1296,18 @@ public final class UIRenderer {
                 drawRarityHeroRow(g, 3, ry, 142, 35, lv > 0 ? visRar : 0, sel, tick);
                 drawHeroPortrait30(g, hi, 6, ry + 2, tick);
 
-                String rowTitle = (visRar >= 4 ? "★ " : "") + DataStore.heroName[hi];
-                PixFont.drawClipped(g, rowTitle, 39, ry + 2, 102, PixFont.vipPulseColor(visRar, tick));
+                int rk = (hi << 20) | ((lv & 0xFF) << 12) | ((visRar & 7) << 9) | (DataStore.heroShards[hi] & 0x1FF);
+                if (rk != cacheRostRowKey[row]) {
+                    cacheRostRowKey[row] = rk;
+                    strRostRowTitle[row] = (visRar >= 4 ? "★ " : "") + DataStore.heroName[hi];
+                    strRostRowSub[row] = (lv > 0) ? ("Lv." + lv + " • " + DataStore.heroRole[hi]) : ("Mảnh: " + DataStore.heroShards[hi] + " / 5");
+                }
+                PixFont.drawClipped(g, strRostRowTitle[row], 39, ry + 2, 102, PixFont.vipPulseColor(visRar, tick));
                 if (lv > 0) {
-                    PixFont.drawClipped(g, "Lv." + lv + " • " + DataStore.heroRole[hi], 39, ry + 17, 102, visRar >= 3 ? PixFont.COL_GOLD : PixFont.COL_GREEN);
+                    PixFont.drawClipped(g, strRostRowSub[row], 39, ry + 17, 102, visRar >= 3 ? PixFont.COL_GOLD : PixFont.COL_GREEN);
                 } else {
                     int shHave = DataStore.heroShards[hi];
-                    PixFont.drawClipped(g, "Mảnh: " + shHave + " / 5", 39, ry + 17, 102, shHave >= 5 ? PixFont.COL_GREEN : PixFont.COL_RED);
+                    PixFont.drawClipped(g, strRostRowSub[row], 39, ry + 17, 102, shHave >= 5 ? PixFont.COL_GREEN : PixFont.COL_RED);
                 }
             }
         }
@@ -1213,18 +1338,32 @@ public final class UIRenderer {
             g.drawRegion(sh, af * 40, 0, 40, 40, Sprite.TRANS_NONE, 155, 42, Graphics.TOP | Graphics.LEFT);
         }
 
-        String hTitle = (visRar >= 4 ? "★ " : "") + DataStore.heroName[h];
-        PixFont.drawClipped(g, hTitle, 196, 42, 117, PixFont.vipPulseColor(visRar, tick));
-        String rarLvTxt = RARITY_NAMES[visRar] + (lv <= 0 ? " • Khóa" : (" • Lv." + lv + (lv > 70 ? " ★" : "")));
-        PixFont.drawClipped(g, rarLvTxt, 196, 55, 117, PixFont.vipPulseColor(visRar, tick));
-        String grpTxt = "Hệ " + GROUP_NAMES[DataStore.heroGroup[h]] + (lv > 70 ? " [VIP]" : "");
-        PixFont.drawClipped(g, grpTxt, 196, 68, 117, lv > 70 ? PixFont.COL_GOLD : PixFont.COL_WHITE);
+        int hHp = DataStore.getHeroMaxHp(h);
+        int hAtk = DataStore.getHeroAtk(h);
+        int hCr = DataStore.getHeroCrit(h);
+        int rKey = (h << 20) ^ (lv << 12) ^ (hHp & 0xFFF) ^ (hAtk << 4) ^ (hCr << 1);
+        if (rKey != cacheRostKey) {
+            cacheRostKey = rKey;
+            strRostTitle = (visRar >= 4 ? "★ " : "") + DataStore.heroName[h];
+            strRostRarLv = RARITY_NAMES[visRar] + (lv <= 0 ? " • Khóa" : (" • Lv." + lv + (lv > 70 ? " ★" : "")));
+            strRostGrp = "Hệ " + GROUP_NAMES[DataStore.heroGroup[h]] + (lv > 70 ? " [VIP]" : "");
+            strRostHp = PixFont.fmtNum(hHp);
+            strRostAtk = PixFont.fmtNum(hAtk);
+            strRostCrit = hCr + "% CM";
+            strRostSk2 = (DataStore.heroSk2Passive[h] != 0 ? "Nội: " : "2: ") + DataStore.heroSkill2Name[h];
+            boolean hasFxDesc = (DataStore.heroFxDesc != null && DataStore.heroFxDesc[h].length() > 0);
+            strRostFx = (lv >= 10 && hasFxDesc) ? ("Hiệu ứng: " + DataStore.heroFxDesc[h]) : getHeroNextUnlockShort(h, lv);
+            cacheRostResKey = -1;
+        }
+        PixFont.drawClipped(g, strRostTitle, 196, 42, 117, PixFont.vipPulseColor(visRar, tick));
+        PixFont.drawClipped(g, strRostRarLv, 196, 55, 117, PixFont.vipPulseColor(visRar, tick));
+        PixFont.drawClipped(g, strRostGrp, 196, 68, 117, lv > 70 ? PixFont.COL_GOLD : PixFont.COL_WHITE);
 
         drawHudIcon(g, 9, 152, 85);
-        PixFont.drawClipped(g, PixFont.fmtNum(DataStore.getHeroMaxHp(h)), 168, 85, 50, PixFont.COL_WHITE);
+        PixFont.drawClipped(g, strRostHp, 168, 85, 50, PixFont.COL_WHITE);
         drawHudIcon(g, 8, 219, 85);
-        PixFont.drawClipped(g, PixFont.fmtNum(DataStore.getHeroAtk(h)), 235, 85, 44, PixFont.COL_WHITE);
-        PixFont.drawRight(g, DataStore.getHeroCrit(h) + "% CM", 312, 85, PixFont.COL_GREEN);
+        PixFont.drawClipped(g, strRostAtk, 235, 85, 44, PixFont.COL_WHITE);
+        PixFont.drawRight(g, strRostCrit, 312, 85, PixFont.COL_GREEN);
 
         // Hộp KỸ NĂNG 1 + KỸ NĂNG 2 THẬT 100% từ HeroConfig gốc!
         drawWoodSlot(g, 151, 100, 162, 58, false);
@@ -1233,35 +1372,43 @@ public final class UIRenderer {
 
         boolean sk2Unl = (lv >= 10);
         boolean sk2Pas = (DataStore.heroSk2Passive[h] != 0);
-        String sk2Tag = (sk2Pas ? "Nội: " : "2: ") + DataStore.heroSkill2Name[h];
-        PixFont.drawClipped(g, sk2Tag, 154, 121, 157, sk2Unl ? (sk2Pas ? PixFont.COL_GREEN : PixFont.COL_PURPLE) : PixFont.COL_WHITE);
-        String fxLine = (lv >= 60 && DataStore.heroFxDesc != null && DataStore.heroFxDesc[h].length() > 0)
-            ? ("Hiệu ứng: " + DataStore.heroFxDesc[h])
-            : getHeroNextUnlockShort(h, lv);
-        PixFont.drawClipped(g, fxLine, 154, 138, 157, sk2Unl ? PixFont.COL_GOLD : PixFont.COL_BLUE);
+        PixFont.drawClipped(g, strRostSk2, 154, 121, 157, sk2Unl ? (sk2Pas ? PixFont.COL_GREEN : PixFont.COL_PURPLE) : PixFont.COL_WHITE);
+        PixFont.drawClipped(g, strRostFx, 154, 138, 157, sk2Unl ? PixFont.COL_GOLD : PixFont.COL_BLUE);
 
+        int rrKey = (DataStore.heroShards[h] << 18) ^ (DataStore.meat << 6) ^ DataStore.awakenStones ^ (lv << 10);
         if (lv <= 0) {
             boolean canUnl = (DataStore.heroShards[h] >= 5);
+            if (rrKey != cacheRostResKey) { cacheRostResKey = rrKey; strRostC1 = DataStore.heroShards[h] + " / 5"; }
             drawHudIcon(g, 6, 184, 161);
-            PixFont.draw(g, DataStore.heroShards[h] + " / 5", 201, 161, canUnl ? PixFont.COL_GREEN : PixFont.COL_RED);
+            PixFont.draw(g, strRostC1, 201, 161, canUnl ? PixFont.COL_GREEN : PixFont.COL_RED);
             drawBevelButton(g, 188, 178, 88, "Mở khóa", canUnl ? 1 : 3);
         } else if (lv < 70) {
             int reqF = DataStore.upgFragCost[lv + 1] & 0xFFFF;
             int reqM = DataStore.upgMeatCost[lv + 1] & 0xFFFF;
             boolean afford = (DataStore.heroShards[h] >= reqF && DataStore.meat >= reqM);
+            if (rrKey != cacheRostResKey) {
+                cacheRostResKey = rrKey;
+                strRostC1 = DataStore.heroShards[h] + "/" + reqF;
+                strRostC2 = PixFont.fmtNum(DataStore.meat) + "/" + reqM;
+            }
             drawHudIcon(g, 6, 152, 161);
-            PixFont.drawClipped(g, DataStore.heroShards[h] + "/" + reqF, 168, 161, 60, DataStore.heroShards[h] >= reqF ? PixFont.COL_GREEN : PixFont.COL_RED);
+            PixFont.drawClipped(g, strRostC1, 168, 161, 60, DataStore.heroShards[h] >= reqF ? PixFont.COL_GREEN : PixFont.COL_RED);
             drawHudIcon(g, 2, 229, 161);
-            PixFont.drawClipped(g, PixFont.fmtNum(DataStore.meat) + "/" + reqM, 245, 161, 66, DataStore.meat >= reqM ? PixFont.COL_GREEN : PixFont.COL_RED);
+            PixFont.drawClipped(g, strRostC2, 245, 161, 66, DataStore.meat >= reqM ? PixFont.COL_GREEN : PixFont.COL_RED);
             drawBevelButton(g, 188, 178, 88, "Nâng cấp", afford ? 1 : 3);
         } else if (lv < 80) {
             int reqG = DataStore.upgGoldCost[lv + 1] & 0xFFFF;
             int reqA = DataStore.upgAwakenCost[lv + 1] & 0xFFFF;
             boolean afford = (DataStore.gold >= reqG && DataStore.awakenStones >= reqA);
+            if (rrKey != cacheRostResKey) {
+                cacheRostResKey = rrKey;
+                strRostC1 = PixFont.fmtNum(reqG);
+                strRostC2 = DataStore.awakenStones + "/" + reqA;
+            }
             drawHudIcon(g, 0, 152, 161);
-            PixFont.drawClipped(g, PixFont.fmtNum(reqG), 168, 161, 60, DataStore.gold >= reqG ? PixFont.COL_GOLD : PixFont.COL_RED);
+            PixFont.drawClipped(g, strRostC1, 168, 161, 60, DataStore.gold >= reqG ? PixFont.COL_GOLD : PixFont.COL_RED);
             drawHudIcon(g, 11, 229, 161);
-            PixFont.drawClipped(g, DataStore.awakenStones + "/" + reqA, 245, 161, 66, DataStore.awakenStones >= reqA ? PixFont.COL_GREEN : PixFont.COL_RED);
+            PixFont.drawClipped(g, strRostC2, 245, 161, 66, DataStore.awakenStones >= reqA ? PixFont.COL_GREEN : PixFont.COL_RED);
             drawBevelButton(g, 188, 178, 88, "Thức tỉnh", afford ? 0 : 3);
         } else {
             PixFont.drawCenter(g, "★ THẦN THOẠI MAX ★", 232, 178, PixFont.vipPulseColor(4, tick));
@@ -1296,16 +1443,19 @@ public final class UIRenderer {
         int glv = DataStore.getGachaLevel();
         int glvIdx = glv - 1;
         drawWoodWindow(g, 5, 19, 310, 29);
-        String lvStr = "Cổng Cấp " + glv + (glv < 6 ? (" (" + DataStore.totalGachaSpins + "/" + DataStore.gachaLvReq[glvIdx] + ")") : " (MAX)");
-        PixFont.drawClipped(g, lvStr, 10, 21, 165, PixFont.COL_GOLD);
+        int gKey = (glv << 20) | (DataStore.totalGachaSpins & 0xFFFFF);
+        if (gKey != cacheGachaKey) {
+            cacheGachaKey = gKey;
+            strGachaLv = "Cổng Cấp " + glv + (glv < 6 ? (" (" + DataStore.totalGachaSpins + "/" + DataStore.gachaLvReq[glvIdx] + ")") : " (MAX)");
+            strGachaRate = "Tỉ lệ: " + DataStore.gachaRates[glvIdx][0] + "%/" + DataStore.gachaRates[glvIdx][1]
+                + "%/" + DataStore.gachaRates[glvIdx][2] + "%/" + DataStore.gachaRates[glvIdx][3] + "%";
+        }
+        PixFont.drawClipped(g, strGachaLv, 10, 21, 165, PixFont.COL_GOLD);
 
         // Huy hiệu x1/x2/x3 (Phím 1) & AUTO ROLL (Phím 2)
-        drawBevelButton(g, 178, 23, 38, "x" + gachaMult, gachaMult == 3 ? 3 : (gachaMult == 2 ? 2 : 0));
+        drawBevelButton(g, 178, 23, 38, GACHA_MULT_LBL[gachaMult & 3], gachaMult == 3 ? 3 : (gachaMult == 2 ? 2 : 0));
         drawBevelButton(g, 219, 23, 91, AUTO_ROLL_MODES[gachaAutoMode], gachaAutoMode == 3 ? 0 : (gachaAutoMode > 0 ? 1 : 2));
-
-        String rateStr = DataStore.gachaRates[glvIdx][0] + "%/" + DataStore.gachaRates[glvIdx][1]
-            + "%/" + DataStore.gachaRates[glvIdx][2] + "%/" + DataStore.gachaRates[glvIdx][3] + "%";
-        PixFont.draw(g, "Tỉ lệ: " + rateStr, 10, 33, PixFont.COL_GREEN);
+        PixFont.draw(g, strGachaRate, 10, 33, PixFont.COL_GREEN);
 
         for (int c = 0; c < 3; c++) {
             int cx = 8 + c * 103;
@@ -1401,9 +1551,14 @@ public final class UIRenderer {
         PixFont.drawCenter(g, useGold ? "Chiêu mộ" : "TIẾP TỤC", 236, 182, PixFont.COL_GOLD);
         drawHudIcon(g, useGold ? 0 : 1, 206, 200);
         boolean canPay = useGold ? (DataStore.gold >= cost) : (DataStore.gems >= cost);
-        PixFont.draw(g, Integer.toString(cost), 223, 200, canPay ? PixFont.COL_GREEN : PixFont.COL_RED);
+        PixFont.draw(g, PixFont.intStr(cost), 223, 200, canPay ? PixFont.COL_GREEN : PixFont.COL_RED);
 
-        drawSoftBar(g, "Đổi tướng", "1: x" + gachaMult + " • 2: " + AUTO_ROLL_MODES[gachaAutoMode], "Trở về");
+        int gsKey = (gachaMult << 4) | gachaAutoMode;
+        if (gsKey != cacheGachaSoftKey) {
+            cacheGachaSoftKey = gsKey;
+            strGachaSoftMid = "1: x" + gachaMult + " • 2: " + AUTO_ROLL_MODES[gachaAutoMode];
+        }
+        drawSoftBar(g, "Đổi tướng", strGachaSoftMid, "Trở về");
     }
 
     // -------------------------------------------------------------------------
@@ -1477,19 +1632,29 @@ public final class UIRenderer {
             }
 
             if (inspectEq >= 0) {
-                String nm = DataStore.eqName[inspectEq] + (enh > 0 ? (" +" + enh) : "") + " [" + RARITY_NAMES[rar] + "]";
-                PixFont.drawClipped(g, nm, 10, 166, 298, PixFont.vipPulseColor(rar, tick));
-                int multPct = 100 + enh * 12 + rar * 15;
-                int aVal = (DataStore.eqAtk[inspectEq] * multPct) / 100 + (DataStore.eqAtk[inspectEq] > 0 ? enh * 4 : 0);
-                int hVal = (DataStore.eqHp[inspectEq] * multPct) / 100 + (DataStore.eqHp[inspectEq] > 0 ? enh * 18 : 0);
-                String stLine = "+" + aVal + " Công   +" + hVal + " Máu"
-                    + (subV > 0 ? ("   +" + subV + "% " + SUBSTAT_NAMES[subT % 5]) : "");
-                PixFont.drawClipped(g, stLine, 10, 181, 298, PixFont.COL_GREEN);
                 int stoneCost = 2 + enh * 2;
                 int goldCost = 150 + enh * 120;
+                int bdKey = (inspectEq << 20) ^ (rar << 16) ^ (enh << 10) ^ (subT << 6) ^ subV;
+                if (bdKey != cacheBagDetKey) {
+                    cacheBagDetKey = bdKey;
+                    strBagNm = DataStore.eqName[inspectEq] + (enh > 0 ? (" +" + enh) : "") + " [" + RARITY_NAMES[rar] + "]";
+                    int multPct = 100 + enh * 12 + rar * 15;
+                    int aVal = (DataStore.eqAtk[inspectEq] * multPct) / 100 + (DataStore.eqAtk[inspectEq] > 0 ? enh * 4 : 0);
+                    int hVal = (DataStore.eqHp[inspectEq] * multPct) / 100 + (DataStore.eqHp[inspectEq] > 0 ? enh * 18 : 0);
+                    strBagSt = "+" + aVal + " Công   +" + hVal + " Máu"
+                        + (subV > 0 ? ("   +" + subV + "% " + SUBSTAT_NAMES[subT % 5]) : "");
+                    cacheBagResKey = -1;
+                }
+                int brKey = (DataStore.enhStones << 10) ^ stoneCost ^ goldCost;
+                if (brKey != cacheBagResKey) {
+                    cacheBagResKey = brKey;
+                    strBagEnh = "1: CH " + DataStore.enhStones + "/" + stoneCost + " • " + PixFont.fmtNum(goldCost) + "V";
+                }
+                PixFont.drawClipped(g, strBagNm, 10, 166, 298, PixFont.vipPulseColor(rar, tick));
+                PixFont.drawClipped(g, strBagSt, 10, 181, 298, PixFont.COL_GREEN);
                 boolean canEnh = (DataStore.enhStones >= stoneCost && DataStore.gold >= goldCost);
                 drawHudIcon(g, 12, 10, 198);
-                PixFont.drawClipped(g, "1: Cường hóa (" + DataStore.enhStones + "/" + stoneCost + ")", 26, 198, 182, canEnh ? PixFont.COL_GOLD : PixFont.COL_RED);
+                PixFont.drawClipped(g, strBagEnh, 26, 198, 210, canEnh ? PixFont.COL_GOLD : PixFont.COL_RED);
                 if (!isEquippedSlot) {
                     PixFont.drawRight(g, "3: Tách", 308, 198, PixFont.COL_WHITE);
                 } else {
@@ -1560,11 +1725,20 @@ public final class UIRenderer {
                 drawWoodSlot(g, ix, iy, 73, 32, sel);
                 drawHudIcon(g, MAT_ICONS[i], ix + 5, iy + 9);
                 int valCol = (MAT_VALS_BUF[i] <= 0) ? PixFont.COL_RED : (sel ? PixFont.COL_GOLD : PixFont.COL_WHITE);
-                PixFont.drawClipped(g, PixFont.fmtNum(MAT_VALS_BUF[i]), ix + 22, iy + 9, 48, valCol);
+                if (MAT_VALS_BUF[i] != cacheMatVal[i] || strMatVal[i] == null) {
+                    cacheMatVal[i] = MAT_VALS_BUF[i];
+                    strMatVal[i] = PixFont.fmtNum(MAT_VALS_BUF[i]);
+                }
+                PixFont.drawClipped(g, strMatVal[i], ix + 22, iy + 9, 48, valCol);
             }
             drawWoodWindow(g, 4, 187, 312, 34);
             int curVal = MAT_VALS_BUF[bagCursor];
-            PixFont.drawCenter(g, MAT_NAMES[bagCursor] + ": " + curVal + (curVal <= 0 ? " (Thiếu)" : ""), 160, 195, curVal <= 0 ? PixFont.COL_RED : PixFont.COL_GOLD);
+            int mk = (bagCursor << 24) ^ curVal;
+            if (mk != cacheMatCurKey) {
+                cacheMatCurKey = mk;
+                strMatCur = MAT_NAMES[bagCursor] + ": " + curVal + (curVal <= 0 ? " (Thiếu)" : "");
+            }
+            PixFont.drawCenter(g, strMatCur, 160, 195, curVal <= 0 ? PixFont.COL_RED : PixFont.COL_GOLD);
             drawSoftBar(g, "Dùng nhanh", null, "Trở về");
         }
     }
@@ -1581,26 +1755,38 @@ public final class UIRenderer {
 
         if (forgeTab == 0) {
             for (int s = 0; s < 6; s++) {
-                int ry = 39 + s * 30;
+                int ry = 40 + s * 30;
                 boolean sel = (forgeCursor == s);
                 drawWoodSlot(g, 4, ry, 250, 29, sel);
                 int eqId = DataStore.equipped[s];
                 int tier = (eqId >= 0) ? DataStore.eqTier[eqId] : -1;
                 int rar = (tier >= 5) ? 4 : (tier >= 4 ? 3 : (tier >= 2 ? 2 : (tier >= 1 ? 1 : 0)));
                 if (eqId >= 0 && (DataStore.eqSlotRarity[s] & 0xFF) > rar) rar = DataStore.eqSlotRarity[s] & 0xFF;
-                drawEqIconInRarity30(g, eqId, rar, DataStore.eqSlotEnhLv[s], 6, ry - 1, tick);
+                drawEqIconInRarity30(g, eqId, rar, DataStore.eqSlotEnhLv[s], 6, ry, tick);
 
-                String title = SLOT_NAMES[s] + ": " + (eqId >= 0 ? DataStore.eqName[eqId] : "Chưa rèn");
-                PixFont.drawClipped(g, title, 40, ry + 1, 210, PixFont.vipPulseColor(rar, tick));
+                int fk = (eqId + 2) | ((tier + 2) << 8);
+                if (fk != cacheForgeRowKey[s]) {
+                    cacheForgeRowKey[s] = fk;
+                    strForgeTitle[s] = SLOT_NAMES[s] + ": " + (eqId >= 0 ? DataStore.eqName[eqId] : "Chưa rèn");
+                    if (tier >= 5 && eqId >= 0) {
+                        strForgeSub[s] = "Bậc Tối Đa • +" + DataStore.eqAtk[eqId] + " Công  +" + DataStore.eqHp[eqId] + " Máu";
+                        strForgeCost1[s] = "";
+                    } else {
+                        int gC = 120 * (tier + 2) * (tier + 2);
+                        strForgeSub[s] = "";
+                        strForgeCost1[s] = PixFont.fmtNum(gC);
+                    }
+                }
+                PixFont.drawClipped(g, strForgeTitle[s], 40, ry + 1, 210, PixFont.vipPulseColor(rar, tick));
                 if (tier >= 5) {
-                    PixFont.drawClipped(g, "Bậc Tối Đa • +" + DataStore.eqAtk[eqId] + " Công  +" + DataStore.eqHp[eqId] + " Máu", 40, ry + 14, 210, PixFont.COL_GOLD);
+                    PixFont.drawClipped(g, strForgeSub[s], 40, ry + 14, 210, PixFont.COL_GOLD);
                 } else {
                     int gCost = 120 * (tier + 2) * (tier + 2);
                     int cCost = (tier + 1) * 6;
                     drawHudIcon(g, 0, 40, ry + 14);
-                    PixFont.draw(g, PixFont.fmtNum(gCost), 56, ry + 14, DataStore.gold >= gCost ? PixFont.COL_GOLD : PixFont.COL_RED);
+                    PixFont.draw(g, strForgeCost1[s], 56, ry + 14, DataStore.gold >= gCost ? PixFont.COL_GOLD : PixFont.COL_RED);
                     drawHudIcon(g, 4, 118, ry + 14);
-                    PixFont.draw(g, Integer.toString(cCost), 134, ry + 14, DataStore.crystal >= cCost ? PixFont.COL_GREEN : PixFont.COL_RED);
+                    PixFont.draw(g, PixFont.intStr(cCost), 134, ry + 14, DataStore.crystal >= cCost ? PixFont.COL_GREEN : PixFont.COL_RED);
                 }
             }
             // Khung phải: NPC Thợ rèn đập búa hoạt ảnh 60 FPS sống động!
@@ -1622,12 +1808,18 @@ public final class UIRenderer {
                 int rRar = eqp && (DataStore.eqSlotRarity[6] & 0xFF) > (r + 1) ? (DataStore.eqSlotRarity[6] & 0xFF) : (r + 1);
                 drawWoodSlot(g, 6, ry, 308, 41, sel);
                 drawEqIconInRarity30(g, eqId, rRar, eqp ? DataStore.eqSlotEnhLv[6] : 0, 10, ry + 5, tick);
-                PixFont.drawClipped(g, DataStore.eqName[eqId] + (eqp ? " [Đang đeo]" : ""), 45, ry + 4, 262, PixFont.vipPulseColor(rRar, tick));
-                String st = "+" + DataStore.eqAtk[eqId] + " Công  +" + DataStore.eqHp[eqId] + " Máu  +" + DataStore.eqCrit[eqId] + "% CM";
-                PixFont.drawClipped(g, st, 45, ry + 21, 200, PixFont.COL_GREEN);
+                int rrk = (eqId << 2) | (eqp ? 2 : 0) | (owned ? 1 : 0);
+                if (rrk != cacheRingRowKey[r]) {
+                    cacheRingRowKey[r] = rrk;
+                    strRingTitle[r] = DataStore.eqName[eqId] + (eqp ? " [Đang đeo]" : "");
+                    strRingSub[r] = "+" + DataStore.eqAtk[eqId] + " Công  +" + DataStore.eqHp[eqId] + " Máu  +" + DataStore.eqCrit[eqId] + "% CM";
+                    strRingCost[r] = ((r + 1) * 40) + " Đá";
+                }
+                PixFont.drawClipped(g, strRingTitle[r], 45, ry + 4, 262, PixFont.vipPulseColor(rRar, tick));
+                PixFont.drawClipped(g, strRingSub[r], 45, ry + 21, 200, PixFont.COL_GREEN);
                 if (!owned) {
                     int rCost = (r + 1) * 40;
-                    PixFont.drawRight(g, rCost + " Đá", 308, ry + 21, DataStore.crystal >= rCost ? PixFont.COL_GOLD : PixFont.COL_RED);
+                    PixFont.drawRight(g, strRingCost[r], 308, ry + 21, DataStore.crystal >= rCost ? PixFont.COL_GOLD : PixFont.COL_RED);
                 } else {
                     PixFont.drawRight(g, "Đã chế", 308, ry + 21, PixFont.COL_GOLD);
                 }
@@ -1649,8 +1841,14 @@ public final class UIRenderer {
         if (trainTab == 0) {
             drawWoodWindow(g, 8, 41, 304, 178);
             int lv = DataStore.stBranch1Lv;
-            drawTitleRibbon(g, 160, 45, "Cấp " + lv + " / 240");
-            PixFont.drawCenter(g, "+" + DataStore.getBranch1FlatHp() + " Máu   +" + DataStore.getBranch1FlatAtk() + " Tấn công", 160, 70, PixFont.COL_GREEN);
+            if (lv != cacheTrLv) {
+                cacheTrLv = lv;
+                strTrLv = "Cấp " + lv + " / 240";
+                strTrStat = "+" + DataStore.getBranch1FlatHp() + " Máu   +" + DataStore.getBranch1FlatAtk() + " Tấn công";
+                cacheTrCrys = -1;
+            }
+            drawTitleRibbon(g, 160, 45, strTrLv);
+            PixFont.drawCenter(g, strTrStat, 160, 70, PixFont.COL_GREEN);
 
             int baseNode = (lv > 2) ? (lv - 2) : 0;
             if (baseNode > 235) baseNode = 235;
@@ -1669,14 +1867,19 @@ public final class UIRenderer {
                 boolean isHpNode = ((nid & 1) == 0);
                 drawSkillIcon(g, isHpNode ? 56 : 57, nx + 11, 94);
                 PixFont.drawCenter(g, isHpNode ? "+12" : "+3", nx + 19, 112, unlocked ? PixFont.COL_GREEN : PixFont.COL_WHITE);
-                PixFont.drawCenter(g, "#" + (nid + 1), nx + 19, 130, current ? PixFont.COL_GOLD : PixFont.COL_WHITE);
+                PixFont.drawCenter(g, PixFont.intStr(nid + 1), nx + 19, 130, current ? PixFont.COL_GOLD : PixFont.COL_WHITE);
             }
 
             if (lv < 240) {
                 int cCost = 1 + (lv / 3);
                 boolean afford = (DataStore.crystal >= cCost);
+                int trCk = (DataStore.crystal << 8) ^ cCost;
+                if (trCk != cacheTrCrys) {
+                    cacheTrCrys = trCk;
+                    strTrCost = PixFont.fmtNum(DataStore.crystal) + " / " + cCost;
+                }
                 drawHudIcon(g, 4, 122, 156);
-                PixFont.draw(g, PixFont.fmtNum(DataStore.crystal) + " / " + cCost, 140, 156, afford ? PixFont.COL_GREEN : PixFont.COL_RED);
+                PixFont.draw(g, strTrCost, 140, 156, afford ? PixFont.COL_GREEN : PixFont.COL_RED);
                 drawBevelButton(g, 116, 178, 88, "Nâng cấp", afford ? 1 : 3);
             } else {
                 PixFont.drawCenter(g, "ĐÃ ĐẠT TỐI ĐA 240", 160, 178, PixFont.COL_GOLD);
@@ -1690,17 +1893,22 @@ public final class UIRenderer {
                 int mx = ST_BRANCH2_MAX[i];
                 drawWoodSlot(g, 6, ry, 308, 29, sel);
                 drawSkillIcon(g, ST_BRANCH2_SKICON[i], 11, ry + 6);
-                String valStr = (i == 0) ? (" (" + DataStore.maxSquadSlots() + " người)") : (" Lv." + lv + "/" + mx);
-                PixFont.drawClipped(g, ST_BRANCH2_NAMES[i] + valStr, 33, ry + 1, 274, lv >= mx ? PixFont.COL_GOLD : PixFont.COL_WHITE);
+                int tk2 = (lv << 4) | (i == 0 ? DataStore.maxSquadSlots() : 0);
+                if (tk2 != cacheTr2Key[i]) {
+                    cacheTr2Key[i] = tk2;
+                    String valStr = (i == 0) ? (" (" + DataStore.maxSquadSlots() + " người)") : (" Lv." + lv + "/" + mx);
+                    strTr2Title[i] = ST_BRANCH2_NAMES[i] + valStr;
+                }
+                PixFont.drawClipped(g, strTr2Title[i], 33, ry + 1, 274, lv >= mx ? PixFont.COL_GOLD : PixFont.COL_WHITE);
                 if (lv >= mx) {
                     PixFont.draw(g, "Đã đạt tối đa", 33, ry + 14, PixFont.COL_GREEN);
                 } else {
                     int wCost = (i == 0) ? ((lv + 1) * 35) : ((lv + 1) * 20);
                     int cCost = (i == 0) ? ((lv + 1) * 10) : ((lv + 1) * 6);
                     drawHudIcon(g, 3, 33, ry + 14);
-                    PixFont.draw(g, Integer.toString(wCost), 49, ry + 14, DataStore.wood >= wCost ? PixFont.COL_GREEN : PixFont.COL_RED);
+                    PixFont.draw(g, PixFont.intStr(wCost), 49, ry + 14, DataStore.wood >= wCost ? PixFont.COL_GREEN : PixFont.COL_RED);
                     drawHudIcon(g, 4, 102, ry + 14);
-                    PixFont.draw(g, Integer.toString(cCost), 118, ry + 14, DataStore.crystal >= cCost ? PixFont.COL_GREEN : PixFont.COL_RED);
+                    PixFont.draw(g, PixFont.intStr(cCost), 118, ry + 14, DataStore.crystal >= cCost ? PixFont.COL_GREEN : PixFont.COL_RED);
                 }
             }
             drawSoftBar(g, "Nâng cấp", null, "Trở về");
@@ -1764,19 +1972,26 @@ public final class UIRenderer {
             if (DataStore.imgPetIcons != null) {
                 g.drawRegion(DataStore.imgPetIcons, (pi % 5) * 20, (pi / 5) * 20, 20, 20, Sprite.TRANS_NONE, 14, ry + 7, Graphics.TOP | Graphics.LEFT);
             }
-            String title = DataStore.petName[pi] + (plv > 0 ? (" Lv." + plv + (awk > 0 ? (" ★" + awk) : "")) : " [Chưa có]") + (act ? " [Theo sau]" : "");
-            PixFont.drawClipped(g, title, 43, ry + 2, 264, act ? PixFont.COL_GOLD : (plv > 0 ? PixFont.vipPulseColor(pRar, tick) : PixFont.COL_WHITE));
-            int aPct = (DataStore.petAtkPct[pi] & 0xFF) + (plv > 0 ? (plv - 1) * 3 : 0) + awk * 6;
-            int hPct = (DataStore.petHpPct[pi] & 0xFF) + (plv > 0 ? (plv - 1) * 3 : 0) + awk * 6;
-            PixFont.drawClipped(g, "+" + aPct + "% Công   +" + hPct + "% Máu", 43, ry + 18, 194, PixFont.COL_GREEN);
+            int pk = (pi << 16) | ((plv & 0x3F) << 8) | ((awk & 7) << 4) | ((petTab & 3) << 1) | (act ? 1 : 0);
+            if (pk != cachePetRowKey[r]) {
+                cachePetRowKey[r] = pk;
+                strPetTitle[r] = DataStore.petName[pi] + (plv > 0 ? (" Lv." + plv + (awk > 0 ? (" ★" + awk) : "")) : " [Chưa có]") + (act ? " [Theo]" : "");
+                int aPct = (DataStore.petAtkPct[pi] & 0xFF) + (plv > 0 ? (plv - 1) * 3 : 0) + awk * 6;
+                int hPct = (DataStore.petHpPct[pi] & 0xFF) + (plv > 0 ? (plv - 1) * 3 : 0) + awk * 6;
+                String pSkill = (pi < DataStore.PET_ACT_NAMES.length)
+                    ? (DataStore.PET_ACT_NAMES[pi] + " / " + DataStore.PET_PAS_NAMES[pi])
+                    : ("+" + aPct + "%C +" + hPct + "%M");
+                strPetSub[r] = "+" + aPct + "%C +" + hPct + "%M • " + pSkill;
+                strPetCost[r] = (petTab == 1) ? (plv >= 20 ? "Tối đa" : "2 Trứng") : (awk >= 5 ? "★5 MAX" : (((awk + 1) * 15) + " Đá"));
+            }
+            PixFont.drawClipped(g, strPetTitle[r], 43, ry + 2, 206, act ? PixFont.COL_GOLD : (plv > 0 ? PixFont.vipPulseColor(pRar, tick) : PixFont.COL_WHITE));
             if (petTab == 1) {
-                if (plv >= 20) PixFont.drawRight(g, "Tối đa", 308, ry + 18, PixFont.COL_GOLD);
-                else PixFont.drawRight(g, "2 Trứng", 308, ry + 18, DataStore.petEggs >= 2 ? PixFont.COL_GOLD : PixFont.COL_RED);
+                PixFont.drawRight(g, strPetCost[r], 308, ry + 2, (plv >= 20 || DataStore.petEggs >= 2) ? PixFont.COL_GOLD : PixFont.COL_RED);
             } else {
                 int awkCost = (awk + 1) * 15;
-                if (awk >= 5) PixFont.drawRight(g, "★5 MAX", 308, ry + 18, PixFont.COL_GOLD);
-                else PixFont.drawRight(g, awkCost + " Đá", 308, ry + 18, (plv > 0 && DataStore.crystal >= awkCost) ? PixFont.COL_GOLD : PixFont.COL_RED);
+                PixFont.drawRight(g, strPetCost[r], 308, ry + 2, (awk >= 5 || (plv > 0 && DataStore.crystal >= awkCost)) ? PixFont.COL_GOLD : PixFont.COL_RED);
             }
+            PixFont.drawClipped(g, strPetSub[r], 43, ry + 18, 265, PixFont.COL_GREEN);
         }
         drawSoftBar(g, petTab == 1 ? "Theo / Nâng" : "Khắc Ấn chú", null, "Trở về");
     }
@@ -1840,32 +2055,39 @@ public final class UIRenderer {
             }
         }
 
-        // Huy hiệu Cấp Độ Thế Giới (WorldLevelInfoConfig Lv.1..10) góc phải trên bản đồ
-        drawWoodSlot(g, 214, 41, 95, 16, false);
-        PixFont.drawCenter(g, "1: Cấp TG " + DataStore.worldDifficultyLv, 261, 41, PixFont.COL_GOLD);
-
-        // Bảng Thông tin Lộ trình chi tiết của Vùng đang chọn (Cứu tướng nào, Boss nào, Mở sương mù bao nhiêu Gỗ!)
         int selZ = zBase + teleCursor;
         boolean selUnl = (DataStore.zoneUnlocked[selZ] != 0);
+        int builtCnt = countBuiltTownBuildings();
+        int wk = (selZ << 16) | (DataStore.worldDifficultyLv << 10) | (DataStore.currentZone << 5)
+            | (selUnl ? 16 : 0) | (DataStore.zoneRescueDone[selZ] != 0 ? 8 : 0)
+            | (DataStore.zoneBossCleared[selZ] != 0 ? 4 : 0) ^ (builtCnt << 24);
+        if (wk != cacheWmapKey) {
+            cacheWmapKey = wk;
+            strWmapDiff = "1: Cấp TG " + DataStore.worldDifficultyLv;
+            strWmapTitle = (selZ + 1) + ". " + DataStore.zoneName[selZ] + " (Lv." + (DataStore.zoneRecLv[selZ] & 0xFF) + ")";
+            strWmapStat = selZ == DataStore.currentZone ? "[Hiện tại]" : (selUnl ? "[Đã mở]" : (DataStore.zoneFogWood[selZ] + " Gỗ"));
+            int rescueH = DataStore.zoneRescueHero[selZ];
+            strWmapRescue = (rescueH >= 0)
+                ? ("Cứu: " + DataStore.heroName[rescueH] + (DataStore.zoneRescueDone[selZ] != 0 ? " (Xong)" : ""))
+                : "Khu an toàn & Công trình Làng";
+            int bossI = DataStore.zoneBossIdx[selZ];
+            strWmapBoss = (bossI >= 0)
+                ? ("Trùm: " + DataStore.bossName[bossI] + (DataStore.zoneBossCleared[selZ] != 0 ? " (Đã diệt)" : ""))
+                : ("Công trình đã xây: " + builtCnt + "/8");
+            strWmapSoft = "1:Độ khó TG (+" + ((DataStore.worldDifficultyLv - 1) * 25) + "% Quà)";
+        }
+
+        // Huy hiệu Cấp Độ Thế Giới (WorldLevelInfoConfig Lv.1..10) góc phải trên bản đồ
+        drawWoodSlot(g, 214, 41, 95, 16, false);
+        PixFont.drawCenter(g, strWmapDiff, 261, 41, PixFont.COL_GOLD);
+
+        // Bảng Thông tin Lộ trình chi tiết của Vùng đang chọn (Cứu tướng nào, Boss nào, Mở sương mù bao nhiêu Gỗ!)
         drawWoodWindow(g, 6, 159, 308, 63);
-
-        String zTitle = (selZ + 1) + ". " + DataStore.zoneName[selZ] + " (Lv." + (DataStore.zoneRecLv[selZ] & 0xFF) + ")";
-        PixFont.drawClipped(g, zTitle, 12, 162, 215, selUnl ? PixFont.COL_GOLD : PixFont.COL_RED);
-        PixFont.drawRight(g, selZ == DataStore.currentZone ? "[Hiện tại]" : (selUnl ? "[Đã mở]" : (DataStore.zoneFogWood[selZ] + " Gỗ")), 308, 162, selUnl ? PixFont.COL_GREEN : PixFont.COL_RED);
-
-        int rescueH = DataStore.zoneRescueHero[selZ];
-        String rescueInfo = (rescueH >= 0)
-            ? ("Cứu: " + DataStore.heroName[rescueH] + (DataStore.zoneRescueDone[selZ] != 0 ? " (Xong)" : ""))
-            : "Khu an toàn & Công trình Làng";
-        PixFont.drawClipped(g, rescueInfo, 12, 179, 294, DataStore.zoneRescueDone[selZ] != 0 ? PixFont.COL_GREEN : PixFont.COL_BLUE);
-
-        int bossI = DataStore.zoneBossIdx[selZ];
-        String bossInfo = (bossI >= 0)
-            ? ("Trùm: " + DataStore.bossName[bossI] + (DataStore.zoneBossCleared[selZ] != 0 ? " (Đã diệt)" : ""))
-            : ("Công trình đã xây: " + countBuiltTownBuildings() + "/8");
-        PixFont.drawClipped(g, bossInfo, 12, 196, 294, DataStore.zoneBossCleared[selZ] != 0 ? PixFont.COL_GOLD : PixFont.COL_RED);
-
-        drawSoftBar(g, "Đi tới", "1:Độ khó TG (+" + ((DataStore.worldDifficultyLv - 1) * 25) + "% Quà)", "Trở về");
+        PixFont.drawClipped(g, strWmapTitle, 12, 162, 215, selUnl ? PixFont.COL_GOLD : PixFont.COL_RED);
+        PixFont.drawRight(g, strWmapStat, 308, 162, selUnl ? PixFont.COL_GREEN : PixFont.COL_RED);
+        PixFont.drawClipped(g, strWmapRescue, 12, 179, 294, DataStore.zoneRescueDone[selZ] != 0 ? PixFont.COL_GREEN : PixFont.COL_BLUE);
+        PixFont.drawClipped(g, strWmapBoss, 12, 196, 294, DataStore.zoneBossCleared[selZ] != 0 ? PixFont.COL_GOLD : PixFont.COL_RED);
+        drawSoftBar(g, "Đi tới", strWmapSoft, "Trở về");
     }
 
     private static int countBuiltTownBuildings() {
@@ -1883,12 +2105,18 @@ public final class UIRenderer {
         else { g.setColor(0x1E1420); g.fillRect(0, 18, 320, 206); }
 
         if (medalShopOpen) {
+            int mk = (DataStore.pvpMedals << 16) ^ DataStore.bossBadges;
+            if (mk != cacheMedalKey) {
+                cacheMedalKey = mk;
+                strMedalPvp = "PvP: " + DataStore.pvpMedals;
+                strMedalBoss = "Boss: " + DataStore.bossBadges;
+            }
             drawWoodWindow(g, 10, 24, 300, 194);
             drawTitleRibbon(g, 160, 27, "Shop Huy Chương");
             drawHudIcon(g, 13, 24, 50);
-            PixFont.draw(g, "PvP: " + DataStore.pvpMedals, 41, 50, DataStore.pvpMedals > 0 ? PixFont.COL_GOLD : PixFont.COL_RED);
+            PixFont.draw(g, strMedalPvp, 41, 50, DataStore.pvpMedals > 0 ? PixFont.COL_GOLD : PixFont.COL_RED);
             drawHudIcon(g, 14, 168, 50);
-            PixFont.draw(g, "Boss: " + DataStore.bossBadges, 185, 50, DataStore.bossBadges > 0 ? PixFont.COL_PURPLE : PixFont.COL_RED);
+            PixFont.draw(g, strMedalBoss, 185, 50, DataStore.bossBadges > 0 ? PixFont.COL_PURPLE : PixFont.COL_RED);
 
             for (int i = 0; i < 4; i++) {
                 int ry = 70 + i * 33;
@@ -1906,61 +2134,73 @@ public final class UIRenderer {
         drawTabBar(g, TAB_CHAL, chalTab);
 
         if (chalTab == 0) {
+            int ck = (0 << 28) ^ (DataStore.dungeonDiff << 20) ^ DataStore.scrolls;
+            if (ck != cacheChalKey) {
+                cacheChalKey = ck;
+                strChalScrolls = DataStore.scrolls + "/1 Cuộn";
+                strChalSoftMid = "Phím 1: " + DIFF_NAMES[DataStore.dungeonDiff];
+                for (int i = 0; i < DataStore.dungeonCount && i < 6; i++) {
+                    int recLv = (DataStore.dungeonLv[i] & 0xFF) + DataStore.dungeonDiff * 12;
+                    strChalTitle[i] = DataStore.dungeonName[i] + " [" + DIFF_NAMES[DataStore.dungeonDiff] + "]";
+                    strChalSub[i] = "Lv." + recLv + " • Trùm " + DataStore.bossName[DataStore.dungeonBoss[i] & 0xFF];
+                }
+            }
             for (int i = 0; i < 6; i++) {
                 int ry = 40 + i * 30;
                 boolean sel = (chalCursor == i);
                 drawWoodSlot(g, 6, ry, 308, 29, sel);
                 if (i < DataStore.dungeonCount) {
                     drawHudIcon(g, 5, 11, ry + 7);
-                    int recLv = (DataStore.dungeonLv[i] & 0xFF) + DataStore.dungeonDiff * 12;
-                    PixFont.drawClipped(g, DataStore.dungeonName[i] + " [" + DIFF_NAMES[DataStore.dungeonDiff] + "]", 30, ry + 1, 224, PixFont.COL_WHITE);
-                    PixFont.drawRight(g, DataStore.scrolls + "/1 Cuộn", 308, ry + 1, DataStore.scrolls > 0 ? PixFont.COL_GOLD : PixFont.COL_RED);
-                    PixFont.drawClipped(g, "Lv." + recLv + " • Trùm " + DataStore.bossName[DataStore.dungeonBoss[i] & 0xFF], 30, ry + 14, 276, PixFont.COL_GREEN);
+                    PixFont.drawClipped(g, strChalTitle[i], 30, ry + 1, 224, PixFont.COL_WHITE);
+                    PixFont.drawRight(g, strChalScrolls, 308, ry + 1, DataStore.scrolls > 0 ? PixFont.COL_GOLD : PixFont.COL_RED);
+                    PixFont.drawClipped(g, strChalSub[i], 30, ry + 14, 276, PixFont.COL_GREEN);
                 } else {
                     drawSkillIcon(g, 0, 10, ry + 6);
                     PixFont.drawClipped(g, "Đột kích hầm ngục (Chọn Thẻ Buff)", 30, ry + 1, 276, PixFont.COL_GOLD);
                     PixFont.drawClipped(g, "Rơi Trang bị Sử thi+ & Đá thức tỉnh", 30, ry + 14, 276, PixFont.COL_GREEN);
                 }
             }
-            drawSoftBar(g, "Tham gia", "Phím 1: " + DIFF_NAMES[DataStore.dungeonDiff], "Trở về");
+            drawSoftBar(g, "Tham gia", strChalSoftMid, "Trở về");
         } else if (chalTab == 1) {
+            int tType = DataStore.activeTowerType & 3;
+            int tFl = DataStore.getActiveTowerFloor();
+            int ck = (1 << 28) ^ (tType << 16) ^ tFl;
+            if (ck != cacheChalKey) {
+                cacheChalKey = ck;
+                strChalTitle[0] = TOWER_NAMES[tType] + " • Tầng " + tFl;
+                strChalSub[0] = (tType == 0) ? "Tướng Bóng Đêm • 1: Đổi 4 Tháp" : ("+35% Hệ " + GROUP_NAMES[tType] + " • 1: Đổi Tháp");
+            }
             for (int i = 0; i < 5; i++) {
                 int ry = 42 + i * 35;
                 drawWoodSlot(g, 6, ry, 308, 33, chalCursor == i);
-                String mTitle = (i == 0) ? ("Tháp bóng tối • Tầng " + DataStore.darkTowerFloor)
+                String mTitle = (i == 0) ? strChalTitle[0]
                     : (i == 1 ? "Kho báu khổng lồ (60 giây)"
                     : (i == 2 ? "Hầm ngục thú cưng"
-                    : (i == 3 ? "Kho báu của nữ hoàng" : "Bảo vệ Caerleon")));
+                    : (i == 3 ? "Kho báu của nữ hoàng" : "Bảo vệ Caerleon (3 đợt)")));
                 PixFont.drawClipped(g, mTitle, 14, ry + 2, 292, PixFont.COL_GOLD);
-                PixFont.drawClipped(g, CHAL_TAB1_REWARDS[i], 14, ry + 17, 292, PixFont.COL_GREEN);
+                PixFont.drawClipped(g, i == 0 ? strChalSub[0] : CHAL_TAB1_REWARDS[i], 14, ry + 17, 292, PixFont.COL_GREEN);
             }
-            drawSoftBar(g, "Tham gia", null, "Trở về");
+            drawSoftBar(g, "Tham gia", "1: Đổi 4 Tháp", "Trở về");
         } else {
+            int ck = (2 << 28) ^ (pvpOppSeed * 31) ^ (DataStore.pvpRankPts * 7) ^ (DataStore.pvpStatueLv << 20)
+                ^ DataStore.bestWorldBossDmg ^ (DataStore.pvpMedals << 10) ^ DataStore.bossBadges;
+            if (ck != cacheChalKey) {
+                cacheChalKey = ck;
+                strChalTitle[0] = "Đấu trường 6v6 • Đối thủ #" + ((pvpOppSeed % 9) + 1) + " (LC " + PixFont.fmtNum(1200 + DataStore.pvpRankPts * 3) + ")";
+                strChalTitle[1] = "Đấu trường 6v6 • Cao thủ #" + (((pvpOppSeed + 3) % 9) + 1) + " (LC " + PixFont.fmtNum(1600 + DataStore.pvpRankPts * 4) + ")";
+                strChalTitle[2] = "Làm mới danh sách đối thủ";
+                strChalTitle[3] = "Tượng Hộ Vệ Lv." + DataStore.pvpStatueLv + "/5 (+" + (DataStore.pvpStatueLv * 8) + "% Công/Máu PvP)";
+                strChalTitle[4] = "Trùm thế giới: Lucifer (Kỷ lục " + PixFont.fmtNum(DataStore.bestWorldBossDmg) + ")";
+                strChalSoftMid = "1: Shop Huy chương (" + DataStore.pvpMedals + "/" + DataStore.bossBadges + ")";
+            }
             boolean canUpgStatue = (DataStore.pvpStatueLv >= 5) || (DataStore.gold >= 500 && DataStore.wood >= 20);
             for (int i = 0; i < 5; i++) {
                 int ry = 42 + i * 35;
                 drawWoodSlot(g, 6, ry, 308, 33, chalCursor == i);
-                String rTxt;
-                int rCol;
-                if (i == 0) {
-                    rTxt = "Đấu trường 6v6 • Đối thủ #" + ((pvpOppSeed % 9) + 1) + " (LC " + PixFont.fmtNum(1200 + DataStore.pvpRankPts * 3) + ")";
-                    rCol = PixFont.COL_GOLD;
-                } else if (i == 1) {
-                    rTxt = "Đấu trường 6v6 • Cao thủ #" + (((pvpOppSeed + 3) % 9) + 1) + " (LC " + PixFont.fmtNum(1600 + DataStore.pvpRankPts * 4) + ")";
-                    rCol = PixFont.COL_GOLD;
-                } else if (i == 2) {
-                    rTxt = "Làm mới danh sách đối thủ";
-                    rCol = PixFont.COL_WHITE;
-                } else if (i == 3) {
-                    rTxt = "Tượng Hộ Vệ Lv." + DataStore.pvpStatueLv + "/5 (+" + (DataStore.pvpStatueLv * 8) + "% Công/Máu PvP)";
-                    rCol = canUpgStatue ? (DataStore.pvpStatueLv >= 5 ? PixFont.COL_GOLD : PixFont.COL_GREEN) : PixFont.COL_RED;
-                } else {
-                    rTxt = "Trùm thế giới: Lucifer (Kỷ lục " + PixFont.fmtNum(DataStore.bestWorldBossDmg) + ")";
-                    rCol = PixFont.COL_VIP;
-                }
-                PixFont.drawClipped(g, rTxt, 14, ry + 9, 292, rCol);
+                int rCol = (i <= 1) ? PixFont.COL_GOLD : (i == 2 ? PixFont.COL_WHITE : (i == 3 ? (canUpgStatue ? (DataStore.pvpStatueLv >= 5 ? PixFont.COL_GOLD : PixFont.COL_GREEN) : PixFont.COL_RED) : PixFont.COL_VIP));
+                PixFont.drawClipped(g, strChalTitle[i], 14, ry + 9, 292, rCol);
             }
-            drawSoftBar(g, "Chiến", "1: Shop Huy chương (" + DataStore.pvpMedals + "/" + DataStore.bossBadges + ")", "Trở về");
+            drawSoftBar(g, "Chiến", strChalSoftMid, "Trở về");
         }
     }
 
@@ -1992,44 +2232,111 @@ public final class UIRenderer {
         drawTabBar(g, TAB_QUEST, questTab);
 
         if (questTab == 0) {
+            int builtCnt = countBuiltTownBuildings();
+            int qk = (0 << 28) ^ (DataStore.questIdx << 8) ^ builtCnt;
+            if (qk != cacheQuestKey) {
+                cacheQuestKey = qk;
+                strQTitle = "Nhiệm vụ #" + (DataStore.questIdx + 1);
+                strQGem = "+" + (100 + (DataStore.questIdx + 1) * 25);
+                strQGold = "+" + (400 + (DataStore.questIdx + 1) * 180);
+                strQBldg = "Lộ trình Xây dựng Caerleon: " + builtCnt + "/8";
+                strQRow[0] = getNextUnbuiltBuildingHint();
+            }
             drawWoodWindow(g, 10, 44, 300, 172);
-            drawTitleRibbon(g, 160, 48, "Nhiệm vụ #" + (DataStore.questIdx + 1));
+            drawTitleRibbon(g, 160, 48, strQTitle);
             PixFont.drawCenterClipped(g, GWCanvas.lastQuestBannerText, 160, 78, 280, PixFont.COL_WHITE);
 
             drawHudIcon(g, 1, 96, 104);
-            PixFont.draw(g, "+" + (100 + (DataStore.questIdx + 1) * 25), 112, 104, PixFont.COL_BLUE);
+            PixFont.draw(g, strQGem, 112, 104, PixFont.COL_BLUE);
             drawHudIcon(g, 0, 172, 104);
-            PixFont.draw(g, "+" + (400 + (DataStore.questIdx + 1) * 180), 188, 104, PixFont.COL_GOLD);
+            PixFont.draw(g, strQGold, 188, 104, PixFont.COL_GOLD);
 
             // Tiến độ Lộ trình Xây dựng Công trình Làng Caerleon (WorldBuildingConfig)
             drawWoodSlot(g, 18, 128, 284, 52, false);
-            PixFont.drawCenter(g, "Lộ trình Xây dựng Caerleon: " + countBuiltTownBuildings() + "/8", 160, 133, PixFont.COL_GOLD);
-            String nextBldg = getNextUnbuiltBuildingHint();
-            PixFont.drawCenterClipped(g, nextBldg, 160, 152, 272, PixFont.COL_GREEN);
+            PixFont.drawCenter(g, strQBldg, 160, 133, PixFont.COL_GOLD);
+            PixFont.drawCenterClipped(g, strQRow[0], 160, 152, 272, PixFont.COL_GREEN);
             PixFont.drawCenter(g, "Tự động trao thưởng ngay khi hoàn thành", 160, 192, PixFont.COL_WHITE);
             drawSoftBar(g, null, null, "Trở về");
         } else if (questTab == 1) {
+            int qk = (1 << 28);
+            for (int i = 0; i < 5; i++) qk = qk * 31 + DataStore.dailyProg[i] * 3 + DataStore.dailyClaimed[i];
+            if (qk != cacheQuestKey) {
+                cacheQuestKey = qk;
+                for (int i = 0; i < 5; i++) {
+                    int dp = DataStore.dailyProg[i] > DAILY_REQS[i] ? DAILY_REQS[i] : DataStore.dailyProg[i];
+                    strQRow[i] = DAILY_NAMES[i] + " (" + dp + "/" + DAILY_REQS[i] + ")";
+                    strQSub[i] = "+" + DAILY_GEMS[i];
+                }
+            }
+            boolean allDailyDone = true;
             for (int i = 0; i < 5; i++) {
                 int ry = 42 + i * 35;
                 boolean done = (DataStore.dailyProg[i] >= DAILY_REQS[i]);
                 boolean clm = (DataStore.dailyClaimed[i] != 0);
+                if (!clm) allDailyDone = false;
                 drawWoodSlot(g, 6, ry, 308, 33, questCursor == i);
-                PixFont.drawClipped(g, DAILY_NAMES[i] + " (" + DataStore.dailyProg[i] + "/" + DAILY_REQS[i] + ")", 12, ry + 2, 216, PixFont.COL_WHITE);
+                PixFont.drawClipped(g, strQRow[i], 12, ry + 2, 216, PixFont.COL_WHITE);
                 drawHudIcon(g, 1, 12, ry + 17);
-                PixFont.draw(g, "+" + DAILY_GEMS[i], 28, ry + 17, PixFont.COL_BLUE);
+                PixFont.draw(g, strQSub[i], 28, ry + 17, PixFont.COL_BLUE);
                 String st = clm ? "Đã nhận" : (done ? "NHẬN!" : "Đang làm");
                 PixFont.drawRight(g, st, 306, ry + 9, clm ? PixFont.COL_WHITE : (done ? PixFont.COL_GOLD : PixFont.COL_RED));
             }
-            drawSoftBar(g, "Nhận thưởng", null, "Trở về");
+            drawSoftBar(g, "Nhận thưởng", allDailyDone ? "1: Ngày mới" : null, "Trở về");
+        } else if (questTab == 2) {
+            int wPts = DataStore.weeklyPts;
+            int qk = (2 << 28) ^ (wPts << 12) ^ (DataStore.weeklyBoxMask << 6);
+            for (int i = 0; i < 5; i++) qk = qk * 31 + DataStore.weeklyProg[i] * 3 + DataStore.weeklyClaimed[i];
+            if (qk != cacheQuestKey) {
+                cacheQuestKey = qk;
+                strQWp = "Điểm: " + wPts + "/100";
+                for (int i = 0; i < 5; i++) {
+                    int wp = DataStore.weeklyProg[i] > WEEKLY_REQS[i] ? WEEKLY_REQS[i] : DataStore.weeklyProg[i];
+                    strQRow[i] = WEEKLY_NAMES[i] + " (" + wp + "/" + WEEKLY_REQS[i] + ")";
+                    strQSub[i] = "+20đ • +" + WEEKLY_GEMS[i] + " KC";
+                }
+            }
+            // Nhiệm vụ Hàng tuần + Thanh 5 Rương Mốc (20/40/60/80/100 điểm chuẩn WeeklyQuestMilestoneConfig!)
+            drawWoodWindow(g, 6, 39, 308, 28);
+            PixFont.draw(g, strQWp, 12, 42, PixFont.COL_GOLD);
+            boolean hasBox = false;
+            for (int bi = 0; bi < 5; bi++) {
+                int bx = 116 + bi * 38;
+                int req = (bi + 1) * 20;
+                boolean open = (DataStore.weeklyBoxMask & (1 << bi)) != 0;
+                boolean ready = !open && wPts >= req;
+                if (ready) hasBox = true;
+                g.setColor(open ? 0x3C342C : (ready ? 0xB87818 : 0x26180E));
+                g.fillRect(bx, 42, 34, 21);
+                g.setColor(ready ? 0xFFF068 : (open ? 0x6E5E4E : 0x8E6030));
+                g.drawRect(bx, 42, 33, 20);
+                PixFont.drawCenter(g, open ? "OK" : PixFont.intStr(req), bx + 17, 44, ready ? PixFont.COL_GOLD : (open ? PixFont.COL_GREEN : PixFont.COL_WHITE));
+            }
+            for (int i = 0; i < 5; i++) {
+                int ry = 70 + i * 30;
+                boolean done = (DataStore.weeklyProg[i] >= WEEKLY_REQS[i]);
+                boolean clm = (DataStore.weeklyClaimed[i] != 0);
+                drawWoodSlot(g, 6, ry, 308, 29, questCursor == i);
+                PixFont.drawClipped(g, strQRow[i], 12, ry + 1, 218, PixFont.COL_WHITE);
+                PixFont.drawClipped(g, strQSub[i], 12, ry + 14, 180, PixFont.COL_BLUE);
+                String st = clm ? "Đã nhận" : (done ? "NHẬN!" : "Đang làm");
+                PixFont.drawRight(g, st, 306, ry + 7, clm ? PixFont.COL_WHITE : (done ? PixFont.COL_GOLD : PixFont.COL_RED));
+            }
+            drawSoftBar(g, "Nhận", hasBox ? "1: Mở Rương!" : (DataStore.weeklyBoxMask == 31 ? "1: Tuần mới" : "1: Rương mốc"), "Trở về");
         } else {
             int bpLv = 1 + (DataStore.bpExp / 100);
             if (bpLv > 30) bpLv = 30;
+            int qk = (3 << 28) ^ (bpLv << 12) ^ (DataStore.bpClaimedLv << 4) ^ (DataStore.battlePassVip != 0 ? 1 : 0);
+            if (qk != cacheQuestKey) {
+                cacheQuestKey = qk;
+                strQBpTitle = "Battle Pass " + bpLv + "/30";
+                strQBpSub = "Đã nhận tới Cấp " + DataStore.bpClaimedLv + (DataStore.battlePassVip != 0 ? " [VIP]" : "");
+            }
             drawWoodWindow(g, 12, 44, 296, 170);
-            drawTitleRibbon(g, 160, 48, "Battle Pass " + bpLv + "/30");
-            PixFont.drawCenter(g, "Đã nhận tới Cấp " + DataStore.bpClaimedLv + (DataStore.battlePassVip != 0 ? " [VIP]" : ""), 160, 78, PixFont.COL_GREEN);
+            drawTitleRibbon(g, 160, 48, strQBpTitle);
+            PixFont.drawCenter(g, strQBpSub, 160, 78, PixFont.COL_GREEN);
             boolean hasUnclaimed = (DataStore.bpClaimedLv < bpLv);
             drawHudIcon(g, 1, 74, 108);
-            PixFont.draw(g, "+150 KC/cấp", 90, 108, PixFont.COL_BLUE);
+            PixFont.draw(g, DataStore.battlePassVip != 0 ? "+250 KC/cấp" : "+150 KC/cấp", 90, 108, PixFont.COL_BLUE);
             drawHudIcon(g, 6, 182, 108);
             PixFont.draw(g, "+15 Mảnh", 198, 108, PixFont.COL_GOLD);
             drawBevelButton(g, 116, 152, 88, hasUnclaimed ? "Nhận hết" : "Đã nhận", hasUnclaimed ? 1 : 0);
@@ -2067,24 +2374,38 @@ public final class UIRenderer {
             PixFont.draw(g, "Tháp Khai Khoáng Caerleon", 16, 47, PixFont.COL_GOLD);
             PixFont.draw(g, "Tự động tích lũy mỗi giây khi phiêu lưu", 16, 63, PixFont.COL_GREEN);
 
-            // Ô 0: Mỏ Vàng
+            // Ô 0: Mỏ Vàng (Zero-GC cached strings)
             int gWCost = DataStore.goldMineLv * 25;
+            int gKey = (DataStore.goldMineLv << 20) | (DataStore.storedMineGold & 0xFFFFF);
+            if (gKey != cacheMineGKey) {
+                cacheMineGKey = gKey;
+                strMineGLv = "Mỏ Vàng Cấp " + DataStore.goldMineLv + "/15";
+                strMineGStore = "Chờ thu: " + DataStore.storedMineGold + " / " + gCap;
+                strMineGCost = "1: " + gWCost + " Gỗ";
+            }
             drawWoodSlot(g, 14, 82, 292, 44, (mineCursor & 1) == 0);
             drawHudIcon(g, 0, 20, 88);
-            PixFont.draw(g, "Mỏ Vàng Cấp " + DataStore.goldMineLv + "/15", 38, 86, PixFont.COL_GOLD);
-            PixFont.draw(g, "Chờ thu: " + DataStore.storedMineGold + " / " + gCap, 20, 105, PixFont.COL_WHITE);
+            PixFont.draw(g, strMineGLv, 38, 86, PixFont.COL_GOLD);
+            PixFont.draw(g, strMineGStore, 20, 105, PixFont.COL_WHITE);
             if (DataStore.goldMineLv < 15) {
-                PixFont.drawRight(g, "1: " + gWCost + " Gỗ", 298, 105, DataStore.wood >= gWCost ? PixFont.COL_GREEN : PixFont.COL_RED);
+                PixFont.drawRight(g, strMineGCost, 298, 105, DataStore.wood >= gWCost ? PixFont.COL_GREEN : PixFont.COL_RED);
             }
 
             // Ô 1: Mỏ Đá Lục Bảo
             int cWCost = DataStore.crystalMineLv * 30;
+            int cKey = (DataStore.crystalMineLv << 20) | (DataStore.storedMineCrystal & 0xFFFFF);
+            if (cKey != cacheMineCKey) {
+                cacheMineCKey = cKey;
+                strMineCLv = "Mỏ Lục Bảo Cấp " + DataStore.crystalMineLv + "/15";
+                strMineCStore = "Chờ thu: " + DataStore.storedMineCrystal + " / " + cCap;
+                strMineCCost = "1: " + cWCost + " Gỗ";
+            }
             drawWoodSlot(g, 14, 130, 292, 44, (mineCursor & 1) == 1);
             drawHudIcon(g, 4, 20, 136);
-            PixFont.draw(g, "Mỏ Lục Bảo Cấp " + DataStore.crystalMineLv + "/15", 38, 134, PixFont.COL_GREEN);
-            PixFont.draw(g, "Chờ thu: " + DataStore.storedMineCrystal + " / " + cCap, 20, 153, PixFont.COL_WHITE);
+            PixFont.draw(g, strMineCLv, 38, 134, PixFont.COL_GREEN);
+            PixFont.draw(g, strMineCStore, 20, 153, PixFont.COL_WHITE);
             if (DataStore.crystalMineLv < 15) {
-                PixFont.drawRight(g, "1: " + cWCost + " Gỗ", 298, 153, DataStore.wood >= cWCost ? PixFont.COL_GREEN : PixFont.COL_RED);
+                PixFont.drawRight(g, strMineCCost, 298, 153, DataStore.wood >= cWCost ? PixFont.COL_GREEN : PixFont.COL_RED);
             }
 
             boolean hasYield = (DataStore.storedMineGold > 0 || DataStore.storedMineCrystal > 0);
@@ -2133,7 +2454,7 @@ public final class UIRenderer {
                 boolean clm = ((DataStore.checkInMask & (1 << d)) != 0);
                 boolean sel = (eventCursor == d);
                 drawWoodSlot(g, dx, dy, dw, 74, sel);
-                PixFont.drawCenter(g, "Ngày " + (d + 1), dx + (dw >> 1), dy + 4, d == 6 ? PixFont.COL_VIP : PixFont.COL_GOLD);
+                PixFont.drawCenter(g, DAY_LABELS[d], dx + (dw >> 1), dy + 4, d == 6 ? PixFont.COL_VIP : PixFont.COL_GOLD);
                 drawRarityFrame30(g, d == 6 ? 4 : (d >= 4 ? 3 : 1), dx + (dw >> 1) - 15, dy + 20, tick);
                 drawHudIcon(g, DAILY_ICONS[d], dx + (dw >> 1) - 7, dy + 28);
                 PixFont.drawCenterClipped(g, clm ? "Đã nhận" : DAILY_GIFTS[d], dx + (dw >> 1), dy + 54, dw - 4, clm ? PixFont.COL_WHITE : (d == 6 ? PixFont.COL_VIP : PixFont.COL_GREEN));
@@ -2151,25 +2472,29 @@ public final class UIRenderer {
                     g.drawRect(WHEEL_X[s], WHEEL_Y[s], 89, 47);
                 }
                 drawHudIcon(g, WHEEL_ICONS[s], WHEEL_X[s] + 38, WHEEL_Y[s] + 7);
-                PixFont.drawCenterClipped(g, WHEEL_LABELS[s], WHEEL_X[s] + 45, WHEEL_Y[s] + 27, 84, (s == 3) ? PixFont.COL_VIP : (s == 7 ? PixFont.COL_GOLD : PixFont.COL_WHITE));
+                PixFont.drawCenterClipped(g, WHEEL_LABELS[s], WHEEL_X[s] + 45, WHEEL_Y[s] + 27, 84, (s == 7) ? PixFont.COL_VIP : (s == 3 ? PixFont.COL_GOLD : PixFont.COL_WHITE));
             }
             // Nút Quay ở tâm vòng quay!
             drawWoodSlot(g, 114, 98, 90, 48, true);
             PixFont.drawCenter(g, "QUAY NGAY", 159, 103, PixFont.COL_GOLD);
             boolean canSpinWheel = (DataStore.luckyTokens > 0 || DataStore.gems >= 50);
-            PixFont.drawCenter(g, DataStore.luckyTokens > 0 ? ("Xu: " + DataStore.luckyTokens) : "50 KC", 159, 124, canSpinWheel ? PixFont.COL_GREEN : PixFont.COL_RED);
+            PixFont.drawCenter(g, DataStore.luckyTokens > 0 ? ("Xu: " + PixFont.intStr(DataStore.luckyTokens)) : "50 KC", 159, 124, canSpinWheel ? PixFont.COL_GREEN : PixFont.COL_RED);
             drawSoftBar(g, "Quay thưởng", null, "Trở về");
 
         } else if (eventTab == 2) {
             drawWoodWindow(g, 8, 40, 304, 180);
-            PixFont.drawCenter(g, "Tổng số cây & mỏ đã khai thác: " + DataStore.totalChops, 160, 46, PixFont.COL_GOLD);
+            if (DataStore.totalChops != cacheChopsTotal) {
+                cacheChopsTotal = DataStore.totalChops;
+                strChopsTotal = "Tổng số cây & mỏ đã khai thác: " + cacheChopsTotal;
+            }
+            PixFont.drawCenter(g, strChopsTotal, 160, 46, PixFont.COL_GOLD);
             for (int i = 0; i < 6; i++) {
                 int ry = 66 + i * 25;
                 boolean clm = (DataStore.deforestClaimedLv > i);
                 boolean ok = (DataStore.totalChops >= DEFOREST_GOALS[i]);
                 drawWoodSlot(g, 14, ry, 292, 23, eventCursor == i);
-                PixFont.draw(g, "Mốc " + DEFOREST_GOALS[i] + " lần", 22, ry + 3, PixFont.COL_WHITE);
-                PixFont.drawCenter(g, "+" + DEFOREST_GEMS[i] + " KC +2 Xu", 164, ry + 3, PixFont.COL_GOLD);
+                PixFont.draw(g, DEFOREST_LABELS[i], 22, ry + 3, PixFont.COL_WHITE);
+                PixFont.drawCenter(g, DEFOREST_REWS[i], 164, ry + 3, PixFont.COL_GOLD);
                 PixFont.drawRight(g, clm ? "Đã nhận" : (ok ? "NHẬN" : "Khóa"), 298, ry + 3, clm ? PixFont.COL_WHITE : (ok ? PixFont.COL_GREEN : PixFont.COL_RED));
             }
             drawSoftBar(g, "Nhận mốc", null, "Trở về");
@@ -2181,7 +2506,7 @@ public final class UIRenderer {
                 int ry = 43 + i * 44;
                 boolean used = ((DataStore.giftCodeMask & (1 << i)) != 0);
                 drawWoodSlot(g, 8, ry, 304, 41, eventCursor == i);
-                PixFont.draw(g, "CODE: " + GIFT_CODES[i], 16, ry + 4, PixFont.COL_GOLD);
+                PixFont.draw(g, GIFT_CODE_LABELS[i], 16, ry + 4, PixFont.COL_GOLD);
                 PixFont.drawRight(g, used ? "[Đã nhập]" : "[Nhận ngay]", 304, ry + 4, used ? PixFont.COL_WHITE : PixFont.COL_GREEN);
                 PixFont.drawClipped(g, GIFT_DESC[i], 16, ry + 22, 288, PixFont.COL_BLUE);
             }
@@ -2223,9 +2548,9 @@ public final class UIRenderer {
                 }
                 PixFont.drawClipped(g, SHOP_PACK_NAMES[si], tx, ry + 2, 198, PixFont.COL_GOLD);
                 drawHudIcon(g, ic[0], tx, ry + 18);
-                PixFont.draw(g, "+" + PixFont.fmtNum(ic[1]), tx + 16, ry + 18, PixFont.COL_WHITE);
+                PixFont.draw(g, SHOP_PACK_V1[si], tx + 16, ry + 18, PixFont.COL_WHITE);
                 drawHudIcon(g, ic[2], tx + 76, ry + 18);
-                PixFont.draw(g, "+" + PixFont.fmtNum(ic[3]), tx + 92, ry + 18, PixFont.COL_WHITE);
+                PixFont.draw(g, SHOP_PACK_V2[si], tx + 92, ry + 18, PixFont.COL_WHITE);
             } else if (shopTab == 1) {
                 if (DataStore.imgUiSkin != null) {
                     if (sel && shopBoxAnimTicks > 0) {
@@ -2242,10 +2567,10 @@ public final class UIRenderer {
                 int[] rc = SHOP_RES_ICONS[si];
                 PixFont.drawClipped(g, SHOP_RES_NAMES[si], 14, ry + 2, 214, PixFont.COL_GOLD);
                 drawHudIcon(g, rc[0], 14, ry + 18);
-                PixFont.draw(g, "+" + PixFont.fmtNum(rc[1]), 30, ry + 18, PixFont.COL_WHITE);
+                PixFont.draw(g, SHOP_RES_V1[si], 30, ry + 18, PixFont.COL_WHITE);
                 if (rc[2] >= 0) {
                     drawHudIcon(g, rc[2], 98, ry + 18);
-                    PixFont.draw(g, "+" + PixFont.fmtNum(rc[3]), 114, ry + 18, PixFont.COL_WHITE);
+                    PixFont.draw(g, SHOP_RES_V2[si], 114, ry + 18, PixFont.COL_WHITE);
                 }
             }
             drawBevelButton(g, 246, ry + 7, 62, "Miễn phí", 1);
@@ -2293,15 +2618,19 @@ public final class UIRenderer {
             drawWoodSlot(g, 24, ry, 272, 25, sel);
             String rowTxt;
             switch (mi) {
-                case 0: rowTxt = "Auto Farm (Phím 7): " + AUTO_FARM_MODES[DataStore.modAutoFarmMode]; break;
+                case 0: rowTxt = MOD_AUTO_ROWS[DataStore.modAutoFarmMode & 3]; break;
                 case 1: rowTxt = DataStore.modGodMode ? "Bất tử toàn đội: BẬT" : "Bất tử toàn đội: Tắt"; break;
-                case 2: rowTxt = "Hệ số sát thương: " + (DataStore.modDmgMult >= 999 ? "ONE HIT" : ("x" + DataStore.modDmgMult)); break;
+                case 2:
+                    rowTxt = (DataStore.modDmgMult >= 999) ? "Hệ số sát thương: ONE HIT"
+                        : ((DataStore.modDmgMult == 20) ? "Hệ số sát thương: x20"
+                        : ((DataStore.modDmgMult == 5) ? "Hệ số sát thương: x5" : "Hệ số sát thương: x1"));
+                    break;
                 case 3: rowTxt = DataStore.modNoCooldown ? "Không hồi chiêu (Skill 1+2): BẬT" : "Không hồi chiêu (Skill 1+2): Tắt"; break;
                 case 4: rowTxt = DataStore.modFastSpeed ? "Tốc độ di chuyển x2: BẬT" : "Tốc độ di chuyển x2: Tắt"; break;
                 case 5: rowTxt = DataStore.modLuckyGacha ? "Gacha 100% Tím & Vàng: BẬT" : "Gacha 100% Tím & Vàng: Tắt"; break;
                 case 6: rowTxt = "+99.999 Đủ 13 Tài nguyên & Vé"; break;
                 case 7: rowTxt = "Xây đủ 8 Công trình & Mở 20 Vùng"; break;
-                default: rowTxt = "Full 56 Tướng Lv.80 ★VIP + Đồ Đỏ +20"; break;
+                default: rowTxt = "Full 56 Tướng Lv.80 + Bộ Đỏ + Cổ vật"; break;
             }
             boolean act = (mi == 0 && DataStore.modAutoFarmMode > 0)
                 || (mi == 1 && DataStore.modGodMode)

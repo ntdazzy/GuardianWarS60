@@ -65,11 +65,17 @@ H114:400 W150
 ? leaderY < @leaderY
 S di-chuyen Sau khi đi bằng phím số
 
-## 05 Cửa hàng (phím #)
+## 05 Cửa hàng (phím #) — kiểm tra đủ origId đúng tướng (King Arthur, Monkey King, Poseidon, Merlyn)
 P106 W380
-S cua-hang Cửa hàng Miễn phí
+S cua-hang Cửa hàng Miễn phí (King Arthur / Mako+Poseidon / Yoku+Merlyn)
 ? menuState == 13
 P-5 W130 P-2 W100 P-5 W130 P-2 W100 P-5 W130 P-2 W100 P-5 W130 P-2 W100 P-5 W130 P-2 W100 P-5 W130 P-2 W100 P-5 W180
+? heroLv[44] >= 10
+? heroLv[38] >= 10
+? heroLv[11] >= 10
+? heroLv[31] >= 10
+? heroLv[23] >= 10
+? heroLv[8] >= 10
 P-4 W250 P-2 W100 P-2 W100 P-2 W100 P-2 W100 P-5 W150
 S hom-bau Tab Hòm báu (hoạt ảnh mở hòm)
 P-4 W220 P-5 W130 P-2 W100 P-5 W130 P-2 W100 P-5 W130 P-2 W100 P-5 W130 P-2 W100 P-5 W180
@@ -137,13 +143,14 @@ P114 W300
 S cuong-hoa Phím 1: Cường hóa
 P-7 W250
 
-## 11 Lò rèn
+## 11 Lò rèn (kiểm tra Rèn nhanh sinh đủ dòng phụ!)
 P104 W150
 ? hubCursor == 3
 P-5 W300
 S lo-ren Lò rèn
 P114 W400
-S ren-nhanh Phím 1: Rèn nhanh
+? eqSlotSubVal[0] > 0
+S ren-nhanh Phím 1: Rèn nhanh (đủ dòng phụ)
 P104 W250
 S nhan Tab Chế tác Nhẫn
 P-7 W250
@@ -199,16 +206,23 @@ P114 W300
 S shop-huy-chuong Phím 1: Shop Huy chương
 P-7 W200 P-7 W250
 
-## 16 Nhiệm vụ
+## 16 Nhiệm vụ (4 tab: Chính tuyến / Hàng ngày / Hàng tuần + Rương mốc / B.Pass)
 P98 W120 P102 W120 P102 W120 P102 W120
 ? hubCursor == 8
 P-5 W300
 ? menuState == 10
 S nv-chinh Nhiệm vụ chính tuyến
 P104 W250
-S nv-ngay Hàng ngày
+? dailyProg[2] == 1
+S nv-ngay Hàng ngày (clamped 1/1, nhận thưởng)
+P-2 W110 P-2 W110 P-5 W220
+? dailyClaimed[2] == 1
 P104 W250
-S battle-pass Battle Pass
+? questTab == 2
+S nv-tuan Hàng tuần + 5 Rương mốc điểm
+P104 W250
+? questTab == 3
+S battle-pass Battle Pass VIP (+250 KC/cấp)
 P-7 W250
 
 ## 17 Mỏ & Thương nhân
@@ -222,21 +236,25 @@ P104 W250
 S thuong-nhan Thương nhân
 P-7 W250
 
-## 18 Sự kiện
+## 18 Sự kiện (4 tab: Điểm danh / Vòng quay / Chặt rừng / Giftcode)
 P104 W150
 ? hubCursor == 10
 P-5 W300
+? eventTab == 0
 S diem-danh Điểm danh
 P-5 W300
-P104 W250
-S vong-quay Vòng quay
+P121 W250
+? eventTab == 1
+S vong-quay Vòng quay (highlight VIP/Gold chuẩn)
 P-5 W1100
 S vong-quay-quay Quay vòng quay
 P104 W250
+? eventTab == 2
 S chat-rung Chặt rừng
 P104 W250
-P-5 W300
-S giftcode Giftcode
+? eventTab == 3
+P-2 W120 P-2 W120 P-2 W120 P-5 W300
+S giftcode Giftcode (E72MASTER -> Monkey King)
 P-7 W250
 
 ## 19 Cài đặt (phím 9)
@@ -248,7 +266,7 @@ P-7 W250
 P-7 W300
 ? menuState == 0
 
-## 20 Dịch chuyển (phím 0) -> Cao nguyên + Rồng Lửa
+## 20 Dịch chuyển (phím 0) -> Cao nguyên + Rồng Lửa + Vùng 10 (mây tối, Boss Chúa Sơn Lâm!)
 P109 W400
 ? menuState == 8
 P104 W200 P-5 W1500
@@ -263,6 +281,13 @@ P-5 W1200
 ? currentZone == 9
 H104:5100 W1000
 S rong-lua Trùm Rồng Lửa + hiệu ứng chiêu
+P109 W400 P-2 W200 P-5 W1200
+? currentZone == 10
+? activeMapId == 6
+? bossAlive == 1
+S vung-10-may-toi Vùng 10 Ngôi làng mây tối (m6 + Chúa Sơn Lâm + Giải cứu Blade Kyrico)
+P109 W400 P-1 W180 P-5 W1200
+? currentZone == 0
 
 ## 21 Đột kích + Thẻ Buff
 P117 W240 P-1 W110 P-1 W110 P-1 W110 P-1 W110 P-1 W110 P-5 W140 P-5 W140 P-7 W240
@@ -279,17 +304,34 @@ P-5 W400
 P109 W300 P-5 W1200
 ? playMode == 0
 
-## 22 Kho báu & Tháp bóng tối
+## 22 Kho báu, 4 Tháp (Tháp Hệ + Tướng Bóng Đêm), Hầm ngục biome thật & Bảo vệ Caerleon 3 đợt
 P117 W240 P-5 W140 P-5 W140 P-7 W240
 P-7 W300 P-5 W300 P104 W200 P-2 W150 P-5 W600
 ? playMode == 7
 H104:1800 W600
 S kho-bau Kho báu khổng lồ 60s
 P109 W300 P-5 W1200
-P-7 W300 P-5 W300 P-1 W150 P-5 W1000
+P-7 W300 P-5 W300 P-1 W150 P114 W220
+? activeTowerType == 1
+S chon-thap-he Phím 1: Đổi sang Tháp Sức Mạnh
+P-5 W1000
 ? playMode == 2
-S thap Tháp bóng tối
+? mobIsBotHero[0] == 1
+? activeMapId == 5
+S thap Tháp Sức Mạnh (Đội Tướng Bóng Đêm + chiêu)
 P109 W300 P-5 W1200
+P-7 W300 P-5 W300 P-1 W150 P-5 W700
+? playMode == 10
+? defenseTreeHp > 0
+H104:1200 W1600
+S bao-ve-caerleon Bảo vệ Caerleon (Cây ước nguyện có thanh máu + 3 đợt)
+P109 W300 P-5 W1200
+P-7 W300 P-5 W300 P-3 W200 P-5 W700
+? playMode == 1
+? activeMapId == 5
+S ham-nguc-nham-thach Hầm ngục Hồ Nham Thạch (dùng đúng map m5)
+P109 W300 P-5 W1200
+P-7 W300 P-5 W300 P104 W200 P-7 W200 P-7 W200
 
 ## 23 Đấu trường & Trùm thế giới
 P-7 W300 P-5 W300 P104 W200
@@ -303,12 +345,14 @@ P-7 W300 P-5 W300 P-1 W150 P-5 W1000
 S lucifer-world Trùm thế giới Lucifer
 P109 W300 P-5 W1200
 
-## 24 Full tướng Lv.80 ★VIP
+## 24 Full tướng Lv.80 ★VIP + Full Cổ vật + Pet
 P117 W240 P-1 W110 P-1 W110 P-1 W110 P-5 W300 P-7 W250
+? activePet >= 0
+? colLv[0] == 5
 P-7 W300 P-1 W120 P-3 W120 P-3 W120 P-3 W120
 ? hubCursor == 0
 P-5 W1700
-S vip Khung ★VIP Lv.80
+S vip Khung ★VIP Lv.80 + Hiệu ứng chiêu chuẩn Android
 P-7 W250 P-7 W300
 
 ## 25 Auto Farm (phím 7)
@@ -325,7 +369,7 @@ P118 W900
 ? playMode == 0
 S auto-tat Tắt Auto -> tự về bản đồ
 
-## 26 Lưu -> Về tiêu đề -> Tiếp tục
+## 26 Lưu -> Về tiêu đề -> Tiếp tục (kiểm tra lưu RMS mới: elemTowerFloor, dailyClaimed, giftCodeMask)
 P-7 W300 P110 W300
 P-2 W110 P-2 W110 P-2 W110 P-2 W110 P-2 W110 P-5 W800
 ? appState == 0
@@ -333,4 +377,7 @@ S ve-tieu-de Về màn tiêu đề (có save)
 ? titleCursor == 0
 P-5 W1500
 ? appState == 1
-S tiep-tuc Tiếp tục từ save
+? dailyClaimed[2] == 1
+? giftCodeMask >= 8
+? activePet >= 0
+S tiep-tuc Tiếp tục từ save (đủ RMS mới)

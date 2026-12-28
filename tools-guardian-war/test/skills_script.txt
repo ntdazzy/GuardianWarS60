@@ -26,9 +26,12 @@ P-5 W300 P104 W200 P104 W250
 ? chalTab == 2
 P-5 W800
 ? playMode == 4
-H104:700 W100
-S chieu-01 Chiêu thức
+? mobIsBotHero[0] == 1
+H104:450 W120
+? playMode == 4
+S chieu-01 Chiêu thức (cả 2 bên tung chiêu + Skill 1+2 + Pet)
 W180
+? sqSkill1Cd[0] <= 28
 S chieu-02 Chiêu thức
 W180
 S chieu-03 Chiêu thức

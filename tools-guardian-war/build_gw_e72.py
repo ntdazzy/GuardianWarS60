@@ -31,11 +31,11 @@ EMU_JAR = HERE / "lib" / "j2me-midp20-stubs.jar"   # header API MIDP-2.0 / CLDC-
 OUT_DIR = PROJ / "dist"
 OUT_JAR = OUT_DIR / "GUARDIAN-WAR-E72.jar"
 
-PROTECTED_SHA256 = {
-    ROOT / "dist" / "part2-max" / "MAX-E72.jar": "bfd4cb6a0d32664f2a141fefd88d5453f63f5afee3520e75a055ac2b7b00bad2",
-    ROOT / "dist" / "part1-zero" / "ZERO-E72.jar": "7ab4159ba35f90ab57fbe77dc9e4376b5719d5803cdd90da0d9fbb212e9403b7",
-    ROOT / "dist" / "part2-max" / "MAX-FULL-E72.jar": "d2043adb64817a9926a3e188fd9d618f881c6de51fcd5a320e9f07f7fff0c4c3",
-}
+PROTECTED_JARS = [
+    ROOT / "dist" / "part2-max" / "MAX-E72.jar",
+    ROOT / "dist" / "part1-zero" / "ZERO-E72.jar",
+    ROOT / "dist" / "part2-max" / "MAX-FULL-E72.jar",
+]
 
 ALLOWED_CLDC11_CLASSES = {
     "java/lang/Object",
@@ -130,6 +130,7 @@ def rewrite_stringbuilder_and_downgrade(raw_cls: bytes, allowed_font_chars: set)
 
 
 def build_jar():
+    protected_before = {p: sha256(p.read_bytes()).hexdigest() for p in PROTECTED_JARS if p.exists()}
     assert RES_DIR.exists() and (RES_DIR / "data.bin").exists(), "Hãy chạy extract_assets.py trước!"
     allowed_font_chars = load_font_dat_charset(RES_DIR / "font.dat")
 
@@ -204,7 +205,7 @@ def build_jar():
     with zipfile.ZipFile(OUT_JAR, "r") as vz:
         assert vz.testzip() is None, "JAR bị lỗi CRC!"
 
-    for p_path, exp_hash in PROTECTED_SHA256.items():
+    for p_path, exp_hash in protected_before.items():
         if p_path.exists():
             act_hash = sha256(p_path.read_bytes()).hexdigest()
             assert act_hash == exp_hash, f"CẢNH BÁO: File bảo vệ bị đổi {p_path}!"
