@@ -47,6 +47,7 @@ tools-guardian-war/
   src/gw/                        mã nguồn game (GWCanvas, UIRenderer, DataStore, PixFont, MIDlet)
   res/                           tài nguyên đóng vào JAR (sprite, bản đồ, âm thanh, font, data.bin)
   vfx_gen.py, vfx_orig/          trình vẽ lại hiệu ứng chiêu + bản gốc để tái tạo
+  fix_sprites.py, h_orig/        trình sửa 8 bộ sprite tướng lỗi khung + bản gốc
   build_gw_e72.py, cldc11_compiler.py, lib/   build + hạ bytecode CLDC-1.1 + header API J2ME
   push_gw_e72.ps1                chép JAR lên E72 và đối chiếu SHA-256
   test/                          trình test A-Z hiển thị trực quan + kịch bản

@@ -1235,7 +1235,10 @@ public final class UIRenderer {
         boolean sk2Pas = (DataStore.heroSk2Passive[h] != 0);
         String sk2Tag = (sk2Pas ? "Nội: " : "2: ") + DataStore.heroSkill2Name[h];
         PixFont.drawClipped(g, sk2Tag, 154, 121, 157, sk2Unl ? (sk2Pas ? PixFont.COL_GREEN : PixFont.COL_PURPLE) : PixFont.COL_WHITE);
-        PixFont.drawClipped(g, getHeroNextUnlockShort(h, lv), 154, 138, 157, sk2Unl ? PixFont.COL_GOLD : PixFont.COL_BLUE);
+        String fxLine = (lv >= 60 && DataStore.heroFxDesc != null && DataStore.heroFxDesc[h].length() > 0)
+            ? ("Hiệu ứng: " + DataStore.heroFxDesc[h])
+            : getHeroNextUnlockShort(h, lv);
+        PixFont.drawClipped(g, fxLine, 154, 138, 157, sk2Unl ? PixFont.COL_GOLD : PixFont.COL_BLUE);
 
         if (lv <= 0) {
             boolean canUnl = (DataStore.heroShards[h] >= 5);
@@ -1427,9 +1430,9 @@ public final class UIRenderer {
                 boolean selEq = (bagCursor == s);
                 if (selEq) {
                     g.setColor(0xFFE458);
-                    g.drawRect(sx - 2, 42, 33, 33);
+                    g.drawRect(sx - 2, 40, 33, 33);
                 }
-                drawEqIconInRarity30(g, eid, DataStore.eqSlotRarity[s], DataStore.eqSlotEnhLv[s], sx, 44, tick);
+                drawEqIconInRarity30(g, eid, DataStore.eqSlotRarity[s], DataStore.eqSlotEnhLv[s], sx, 42, tick);
                 PixFont.drawCenterClipped(g, SLOT_NAMES[s], sx + 15, 73, 41, selEq ? PixFont.COL_GOLD : PixFont.COL_WHITE);
             }
 

@@ -293,11 +293,11 @@ P109 W300 P-5 W1200
 
 ## 23 Đấu trường & Trùm thế giới
 P-7 W300 P-5 W300 P104 W200
-P-2 W110 P-2 W110 P-2 W110 P-5 W200 P-1 W110 P-1 W110 P-1 W110 P-5 W700
+P-2 W110 P-2 W110 P-2 W110 P-5 W200 P-1 W110 P-1 W110 P-1 W110 P-5 W450
 ? playMode == 4
-H104:600 W700
+H104:280 W180
 S dau-truong-6v6 Đấu trường 6v6
-P109 W300 P-5 W1200
+P109 W300 P-4 W150 P-5 W1200
 P-7 W300 P-5 W300 P-1 W150 P-5 W1000
 ? playMode == 3
 S lucifer-world Trùm thế giới Lucifer

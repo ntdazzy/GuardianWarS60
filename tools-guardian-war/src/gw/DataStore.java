@@ -357,7 +357,93 @@ public final class DataStore {
         { new int[] { 55, 8, 3 },   "Krixa",    "Pháo plasma", "Tên lửa chùm" },
     };
 
+    // ---------------------------------------------------------------------
+    // HIỆU ỨNG TRẠNG THÁI CỦA CHIÊU (khôi phục theo hệ StatusEffect của bản Android gốc:
+    // TauntStatusEffect, FocusDefense/BattleEndure, Encourage/FrontlineCourage, HealInterval,
+    // EvilCurse, Electrocute/EarthShake, Execute, BloodThirsty, Enrage/Frenzy)
+    // ---------------------------------------------------------------------
+    public static final byte FX_NONE = 0, FX_TAUNT = 1, FX_TEAM_DEF = 2, FX_TEAM_ATK = 3, FX_TEAM_HOT = 4,
+        FX_CURSE = 5, FX_STUN = 6, FX_EXECUTE = 7, FX_LIFESTEAL = 8, FX_RAGE = 9;
+    public static byte[] heroSk1Fx;
+    public static byte[] heroSk2Fx;
+    public static String[] heroFxDesc;
+
+    private static final String[] FX_TAG_NAMES = {
+        "", "Khiêu khích", "Giáp đội", "Công đội", "Hồi máu",
+        "Nguyền", "Choáng", "Kết liễu", "Hút máu", "Cuồng nộ"
+    };
+
+    private static final byte T = FX_TAUNT, D = FX_TEAM_DEF, A = FX_TEAM_ATK, H = FX_TEAM_HOT,
+        C = FX_CURSE, S = FX_STUN, X = FX_EXECUTE, L = FX_LIFESTEAL, R = FX_RAGE, O = FX_NONE;
+
+    /** Cặp {chiêu 1, chiêu 2} cho 56 tướng theo đúng tên chiêu gốc. */
+    private static final byte[] HERO_SKILL_FX = {
+        X, A,   // 0  Arthur: Đòn quyết định / Khích lệ
+        O, S,   // 1  Woddy: Chặt gỗ / Bổ rìu
+        O, H,   // 2  Dryad Renna: Đá chữa lành / Phước lành
+        O, O,   // 3  Nimer: Thợ săn kho báu / (nội tại)
+        O, O,   // 4  Racher: Bắn liên hoàn / (nội tại)
+        O, O,   // 5  Jena: Chữa lành / (nội tại)
+        X, O,   // 6  Blade Kyrico: Tấn công điểm yếu / Dao hỗn loạn
+        R, L,   // 7  Werewolf Jack: Giận dữ / Gọi trăng
+        L, C,   // 8  Vampire Merlyn: Bầy quỷ dơi / Ác mộng đẫm máu
+        R, O,   // 9  Kazetsu: Phong bộ / Cuồng phong
+        O, C,   // 10 Dark Temarin: Đạn lửa / Cầu năng lượng
+        A, H,   // 11 Kitsune Mako: Ban phước / Tái sinh
+        S, T,   // 12 Armour Barde: Cú bổ ngàn cân / Sức chống chịu
+        O, C,   // 13 Fire Spirit Auri: Hỏa đạn / Đất bùng cháy
+        O, O,   // 14 Frost Meridan: Bắn uy lực / (nội tại)
+        O, X,   // 15 Alice Gunslinger: Nổ lửa / Ngắm tỉa
+        O, D,   // 16 Witch Morgan: Phép chữa lành / Bí thuật
+        O, S,   // 17 Ninja Kaiden: Phóng phi tiêu / Bom khói
+        O, S,   // 18 Wizard Gundarf: Tia chớp / Giật sét khổng lồ
+        C, C,   // 19 Doctor Vex: Độc dược / Đại dịch bệnh
+        O, O,   // 20 Sword Fish Taiki: Chém rộng / Lốc xoáy kiếm
+        O, H,   // 21 St.Lucia: Cầu nguyện / Thanh tẩy
+        S, D,   // 22 Valkyrie Arael: Ánh sáng trừng phạt / Hào quang nữ thần
+        O, R,   // 23 Yoku: Cột năng lượng / Chuyển đổi trạng thái
+        X, O,   // 24 Pike Thrust: Đâm xuyên / (nội tại)
+        R, L,   // 25 Berserker Uld: Điên loạn / Cuồng sát
+        O, T,   // 26 Warrior Ivarr: Chém lửa / Siêu chống chịu
+        O, D,   // 27 Taoist Laozi: Liên hoàn kích / Bất khả xâm phạm
+        S, T,   // 28 Hammer Grimli: Búa bổ / Khiêu chiến
+        S, S,   // 29 Winter: Vụ nổ băng giá / Mưa băng
+        O, O,   // 30 Dancer Luna: Ném quạt / Quạt quay
+        S, O,   // 31 Poseidon: Sóng thần / Bão tố
+        O, S,   // 32 Monka: Nộ long cước / Đại địa chấn
+        R, D,   // 33 Panda Jianjun: Cuồng đao / Rừng trúc
+        X, O,   // 34 Huntress Itzel: Xuyên táo / Bão giáo
+        O, R,   // 35 Druid Bakhul: Vuốt hoang dã / Linh hồn hoang dã
+        H, O,   // 36 Boomerang: Đặc tính tự nhiên / Boomerang cháy rực
+        O, A,   // 37 Spear Man Leo: Ném lao / Trái tim dũng cảm
+        S, O,   // 38 Monkey King: Gậy thần / (nội tại)
+        O, C,   // 39 Dragon Archer: Tên nổ / Hơi thở của rồng
+        O, S,   // 40 Cannon Girl: Pháo lan rộng / Bom băng
+        S, C,   // 41 Elementalist: Lửa và băng / Bậc thầy nguyên tố
+        O, O,   // 42 Sword Saint: Kiếm bay / Bão kiếm
+        X, S,   // 43 Pirate: Phát bắn yếu huyệt / Mưa bom
+        X, A,   // 44 King Arthur: Nhát chém hủy diệt / Khích lệ nâng cấp
+        O, S,   // 45 Mechaman: Tên lửa đuổi / Ngục tù sấm sét
+        O, L,   // 46 Dark Blade: Bão kiếm / Bóng ma
+        X, C,   // 47 Joker: Lá bài tử thần / Trò hề ma quái
+        T, H,   // 48 Treant: Gọi đệ cây / Cây cối bành trướng
+        S, A,   // 49 Knight Cavalry: Đập hai lần / Cổ vũ đầu chiến tuyến
+        O, S,   // 50 Demon Brush: Nét bút quỷ / Mực đen phong ấn
+        C, O,   // 51 Poison Rose: Mưa hoa hồng độc / Gai độc
+        X, C,   // 52 Void Knight: Chém hư không / Vực thẳm nuốt chửng
+        X, L,   // 53 Death Reaper: Lưỡi hái tử thần / Gặt linh hồn
+        S, T,   // 54 Shield Knight: Khiên chấn động / Tường thành bất diệt
+        O, S,   // 55 Krixa-0: Pháo plasma / Tên lửa chùm
+    };
+
     private static void applySkillFixes() {
+        heroSk1Fx = new byte[heroCount];
+        heroSk2Fx = new byte[heroCount];
+        int n = HERO_SKILL_FX.length / 2;
+        for (int h = 0; h < heroCount && h < n; h++) {
+            heroSk1Fx[h] = HERO_SKILL_FX[h * 2];
+            heroSk2Fx[h] = HERO_SKILL_FX[h * 2 + 1];
+        }
         for (int i = 0; i < SKILL_FIXES.length; i++) {
             int[] v = (int[]) SKILL_FIXES[i][0];
             int h = v[0];
@@ -366,6 +452,27 @@ public final class DataStore {
             if (v[2] >= 0) heroSk2Vfx[h] = (byte) v[2];
             if (SKILL_FIXES[i][2] != null) heroSkill1Name[h] = (String) SKILL_FIXES[i][2];
             if (SKILL_FIXES[i][3] != null) heroSkill2Name[h] = (String) SKILL_FIXES[i][3];
+        }
+        // Suy ra nhãn vai trò thực tế & chuỗi hiệu ứng gọn từ chính bộ chiêu gốc (0 cấp phát khi vẽ)
+        heroFxDesc = new String[heroCount];
+        for (int h = 0; h < heroCount; h++) {
+            int f1 = heroSk1Fx[h] & 0xFF;
+            int f2 = heroSk2Fx[h] & 0xFF;
+            boolean heal1 = ((heroSk1Vfx[h] & 0xFF) == 4);
+            if (f1 == FX_TAUNT || f2 == FX_TAUNT) heroRole[h] = "Đỡ đòn";
+            else if (heal1 || f1 == FX_TEAM_HOT || f2 == FX_TEAM_HOT) heroRole[h] = "Hỗ trợ";
+            else if (f1 == FX_TEAM_DEF || f2 == FX_TEAM_DEF) heroRole[h] = "Hộ vệ";
+            else if (f1 == FX_EXECUTE || f2 == FX_EXECUTE || f1 == FX_LIFESTEAL || f2 == FX_LIFESTEAL) heroRole[h] = "Sát thủ";
+            else if (f1 == FX_RAGE || f2 == FX_RAGE) heroRole[h] = "Đấu sĩ";
+            else if (f1 == FX_CURSE || f2 == FX_CURSE || f1 == FX_STUN || f2 == FX_STUN) heroRole[h] = (heroGroup[h] == 2) ? "Pháp sư" : "Khống chế";
+            else if (heroIsRanged[h] != 0) heroRole[h] = (heroGroup[h] == 2) ? "Pháp sư" : "Xạ thủ";
+            else heroRole[h] = "Chiến binh";
+
+            String s1 = (f1 > 0 && f1 < FX_TAG_NAMES.length) ? FX_TAG_NAMES[f1] : "";
+            String s2 = (f2 > 0 && f2 < FX_TAG_NAMES.length && f2 != f1) ? FX_TAG_NAMES[f2] : "";
+            if (s1.length() > 0 && s2.length() > 0) heroFxDesc[h] = s1 + " • " + s2;
+            else if (s1.length() > 0) heroFxDesc[h] = s1;
+            else heroFxDesc[h] = s2;
         }
     }
 
