@@ -71,6 +71,8 @@ ALLOWED_CLDC11_CLASSES = {
     "javax/microedition/rms/RecordStore",
     "javax/microedition/media/Manager",
     "javax/microedition/media/Player",
+    "javax/microedition/media/Control",
+    "javax/microedition/media/control/VolumeControl",
 }
 
 

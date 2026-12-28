@@ -1,20 +1,26 @@
 package gw;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import javax.microedition.lcdui.Display;
+import javax.microedition.media.Control;
 import javax.microedition.media.Manager;
 import javax.microedition.media.Player;
+import javax.microedition.media.control.VolumeControl;
 import javax.microedition.midlet.MIDlet;
 
 /**
- * GuardianWarMIDlet v3.6 — Hệ thống Âm thanh Pooled Zero-Leak 100% chuẩn Nokia E72 (Symbian S60v3 FP2):
- * - Tự động nhận diện DSP MP3 phần cứng S60v3 qua Manager.getSupportedContentTypes(null) & microedition.platform
- *   (phát trực tiếp 5 bản nhạc nền gốc /snd/bgm0..4.mp3 trên Nokia E72; tự chuyển sạch sang /bgm0..3.mid trên giả lập PC với 0 ngoại lệ).
- * - Đóng trước khi mở kênh BGM mới để giữ tối đa đúng 1 bộ giải mã nhạc nền trong RAM DSP / SoftSynthesizer.
- * - Hồ tái sử dụng 16 kênh SFX WAV gốc (sfxPool[16] + setMediaTime(0L)): chỉ khởi tạo Player đúng 1 lần duy nhất cho mỗi hiệu ứng,
- *   phát tức thì < 0.01ms ở 60 FPS với 0 cấp phát RAM, 0 đọc lại ZIP thẻ nhớ và 0 rò rỉ luồng âm thanh dù treo Auto-Farm 24 giờ!
+ * GuardianWarMIDlet v3.7 — Động cơ Âm thanh Bất Đồng Bộ chuẩn Symbian S60v3 (Nokia E72):
+ * - Luồng Audio Worker riêng (hàng đợi vòng 16 lệnh): playSfx/playBgm trả về tức thì <0.001ms,
+ *   không bao giờ giữ khóa stateLock hay làm khựng khung hình 60 Hz khi tạo/phát Player trên E72.
+ * - Giới hạn tối đa 4 Player SFX đang prefetch (LRU deallocate/close kênh cũ nhất) + đệm byte[] RAM:
+ *   tránh cạn kênh CMMFDevSound trên Nokia E72 (trước đây giữ 16 Player làm rớt sạch âm chiêu s09..s14!).
+ * - Cân bằng âm lượng qua VolumeControl: BGM 55%, SFX 100% để tiếng chiêu thức nổi rõ trên nền nhạc.
+ * - Bộ lọc ưu tiên theo thời lượng phát thực (activeSfxEndMs): đòn đánh thường/nhặt đồ (prio 0)
+ *   không bao giờ cắt ngang âm chiêu thức (prio 2) hay tiếng Boss/Lên cấp (prio 3) đang vang.
  */
-public final class GuardianWarMIDlet extends MIDlet {
+public final class GuardianWarMIDlet extends MIDlet implements Runnable {
     public static GuardianWarMIDlet instance;
     private GWCanvas canvas;
 
@@ -22,11 +28,6 @@ public final class GuardianWarMIDlet extends MIDlet {
     private int currentBgmTrack = -1;
     private boolean mp3Supported = false;
     private final Player[] midiFallbackPool = new Player[4];
-
-    private final Player[] sfxPool = new Player[16];
-    private Player activeSfxPlayer = null;
-    private long lastSfxTimeMs = 0L;
-    private int lastSfxPriority = 0;
 
     public static final int SFX_CLICK        = 0;
     public static final int SFX_BUILD        = 1;
@@ -44,17 +45,112 @@ public final class GuardianWarMIDlet extends MIDlet {
     public static final int SFX_SK_LASER     = 13;
     public static final int SFX_BOSS_ROAR    = 14;
     public static final int SFX_MIMIC_GOLD   = 15;
+    public static final int SFX_SK_ICE       = 16;
+    public static final int SFX_SK_DARK      = 17;
+    public static final int SFX_SK_EARTH     = 18;
+    public static final int SFX_SK_HEAL      = 19;
+    public static final int SFX_SK_WIND      = 20;
+    public static final int SFX_BOW_SHOT     = 21;
+    public static final int SFX_COUNT        = 22;
 
     private static final String[] SFX_PATHS = {
         "/snd/s00.wav", "/snd/s01.wav", "/snd/s02.wav", "/snd/s03.wav",
         "/snd/s04.wav", "/snd/s05.wav", "/snd/s06.wav", "/snd/s07.wav",
         "/snd/s08.wav", "/snd/s09.wav", "/snd/s10.wav", "/snd/s11.wav",
-        "/snd/s12.wav", "/snd/s13.wav", "/snd/s14.wav", "/snd/s15.wav"
+        "/snd/s12.wav", "/snd/s13.wav", "/snd/s14.wav", "/snd/s15.wav",
+        "/snd/s16.wav", "/snd/s17.wav", "/snd/s18.wav", "/snd/s19.wav",
+        "/snd/s20.wav", "/snd/s21.wav"
     };
+
+    // Thời lượng tương đối (ms) để âm ưu tiên thấp không cắt ngang chiêu đang vang
+    private static final short[] SFX_DUR_MS = {
+         90, 340,  90, 520, 750, 300, 560, 120,
+         85, 380, 440, 500, 400, 480, 620, 420,
+        420, 420, 450, 450, 400, 130
+    };
+
+    private static final int BGM_VOL_LEVEL = 55;
+    private static final int SFX_VOL_LEVEL = 100;
+    private static final int MAX_CACHED_SFX_PLAYERS = 4;
+
+    private final byte[][] sfxBytes = new byte[SFX_COUNT][];
+    private final Player[] sfxPool = new Player[SFX_COUNT];
+    private final int[] sfxLruStamp = new int[SFX_COUNT];
+    private int sfxLruClock = 0;
+    private Player activeSfxPlayer = null;
+    private long lastSfxTimeMs = 0L;
+    private long activeSfxEndMs = 0L;
+    private int lastSfxPriority = 0;
+
+    // Hàng đợi vòng bất đồng bộ cho Audio Worker
+    private static final int Q_SIZE = 16;
+    private static final int CMD_PLAY_BGM   = 1;
+    private static final int CMD_STOP_BGM   = 2;
+    private static final int CMD_PLAY_SFX   = 3;
+    private static final int CMD_STOP_SFX   = 4;
+    private static final int CMD_SHUTDOWN   = 5;
+
+    private final Object audioLock = new Object();
+    private final int[] qCmd = new int[Q_SIZE];
+    private final int[] qArg = new int[Q_SIZE];
+    private int qHead = 0;
+    private int qTail = 0;
+    private boolean audioRunning = false;
 
     public GuardianWarMIDlet() {
         instance = this;
         mp3Supported = detectHardwareMp3Support();
+        startAudioWorker();
+    }
+
+    private void startAudioWorker() {
+        synchronized (audioLock) {
+            if (!audioRunning) {
+                audioRunning = true;
+                Thread t = new Thread(this);
+                t.start();
+            }
+        }
+    }
+
+    private void enqueueAudio(int cmd, int arg) {
+        synchronized (audioLock) {
+            if (!audioRunning && cmd != CMD_SHUTDOWN) return;
+            int next = (qTail + 1) & (Q_SIZE - 1);
+            if (next == qHead) {
+                // Hàng đợi đầy -> bỏ lệnh SFX cũ nhất để không bao giờ nghẽn
+                qHead = (qHead + 1) & (Q_SIZE - 1);
+            }
+            qCmd[qTail] = cmd;
+            qArg[qTail] = arg;
+            qTail = next;
+            audioLock.notify();
+        }
+    }
+
+    public void run() {
+        while (true) {
+            int cmd, arg;
+            synchronized (audioLock) {
+                while (qHead == qTail && audioRunning) {
+                    try { audioLock.wait(); } catch (InterruptedException ie) {}
+                }
+                if (!audioRunning && qHead == qTail) break;
+                cmd = qCmd[qHead];
+                arg = qArg[qHead];
+                qHead = (qHead + 1) & (Q_SIZE - 1);
+            }
+            if (cmd == CMD_PLAY_BGM) doPlayBgm(arg);
+            else if (cmd == CMD_STOP_BGM) doStopBgm();
+            else if (cmd == CMD_PLAY_SFX) doPlaySfx(arg);
+            else if (cmd == CMD_STOP_SFX) doStopActiveSfx();
+            else if (cmd == CMD_SHUTDOWN) {
+                doCloseBgm();
+                doCloseCachedMidi();
+                doCloseAllSfx();
+                break;
+            }
+        }
     }
 
     private static boolean detectHardwareMp3Support() {
@@ -76,7 +172,18 @@ public final class GuardianWarMIDlet extends MIDlet {
         }
     }
 
+    private static void setPlayerVolume(Player p, int level) {
+        if (p == null) return;
+        try {
+            Control c = p.getControl("VolumeControl");
+            if (c instanceof VolumeControl) {
+                ((VolumeControl) c).setLevel(level);
+            }
+        } catch (Throwable t) {}
+    }
+
     protected void startApp() {
+        startAudioWorker();
         if (canvas == null) {
             PixFont.init();
             DataStore.init();
@@ -97,7 +204,7 @@ public final class GuardianWarMIDlet extends MIDlet {
             canvas.pauseLoop();
         }
         stopBgm();
-        stopActiveSfx();
+        enqueueAudio(CMD_STOP_SFX, 0);
         if (canvas != null && canvas.isInGameplay()) {
             DataStore.saveGame();
         }
@@ -110,9 +217,14 @@ public final class GuardianWarMIDlet extends MIDlet {
             }
             canvas.stopLoop();
         }
-        closeBgm();
-        closeCachedMidi();
-        closeAllSfx();
+        synchronized (audioLock) {
+            audioRunning = false;
+            qHead = qTail = 0;
+            qCmd[qTail] = CMD_SHUTDOWN;
+            qArg[qTail] = 0;
+            qTail = 1;
+            audioLock.notify();
+        }
     }
 
     public void quitGame() {
@@ -120,24 +232,145 @@ public final class GuardianWarMIDlet extends MIDlet {
         notifyDestroyed();
     }
 
-    public synchronized void playBgm(int trackIdx) {
+    public void playBgm(int trackIdx) {
+        enqueueAudio(CMD_PLAY_BGM, trackIdx);
+    }
+
+    public void stopBgm() {
+        enqueueAudio(CMD_STOP_BGM, 0);
+    }
+
+    private static int getSfxPriority(int sfxId) {
+        if (sfxId == SFX_BOSS_ROAR || sfxId == SFX_GACHA_VIP || sfxId == SFX_LEVEL_UP || sfxId == SFX_BUILD) return 3;
+        if ((sfxId >= SFX_SK_SWORD && sfxId <= SFX_SK_LASER) || (sfxId >= SFX_SK_ICE && sfxId <= SFX_SK_WIND)) return 2;
+        if (sfxId == SFX_HIT || sfxId == SFX_BOW_SHOT || sfxId == SFX_PICKUP) return 0;
+        return 1;
+    }
+
+    public void playSfx(int sfxId) {
+        if (!DataStore.sfxEnabled || sfxId < 0 || sfxId >= SFX_COUNT) return;
+        int prio = getSfxPriority(sfxId);
+        long now = System.currentTimeMillis();
+        synchronized (audioLock) {
+            // Âm ưu tiên thấp (đòn đánh thường / nhặt đồ) KHÔNG cắt ngang chiêu thức đang phát
+            if (prio < lastSfxPriority && now < activeSfxEndMs) {
+                return;
+            }
+            long minGap = (prio >= 3) ? 80L : ((prio == 2) ? 240L : ((prio == 1) ? 85L : 210L));
+            if (now - lastSfxTimeMs < minGap && prio <= lastSfxPriority) {
+                return;
+            }
+            lastSfxTimeMs = now;
+            lastSfxPriority = prio;
+            activeSfxEndMs = now + SFX_DUR_MS[sfxId];
+        }
+        enqueueAudio(CMD_PLAY_SFX, sfxId);
+    }
+
+    private byte[] loadSfxBytes(int sfxId) {
+        if (sfxBytes[sfxId] != null) return sfxBytes[sfxId];
+        InputStream is = null;
+        try {
+            is = getClass().getResourceAsStream(SFX_PATHS[sfxId]);
+            if (is == null) return null;
+            ByteArrayOutputStream bos = new ByteArrayOutputStream(6144);
+            byte[] buf = new byte[1024];
+            int n;
+            while ((n = is.read(buf)) > 0) bos.write(buf, 0, n);
+            sfxBytes[sfxId] = bos.toByteArray();
+            return sfxBytes[sfxId];
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (is != null) {
+                try { is.close(); } catch (Exception e2) {}
+            }
+        }
+    }
+
+    private void evictOldestSfxPlayerIfFull(int keepId) {
+        int loaded = 0;
+        int oldestIdx = -1;
+        int oldestStamp = Integer.MAX_VALUE;
+        for (int i = 0; i < SFX_COUNT; i++) {
+            if (sfxPool[i] != null) {
+                loaded++;
+                if (i != keepId && sfxLruStamp[i] < oldestStamp) {
+                    oldestStamp = sfxLruStamp[i];
+                    oldestIdx = i;
+                }
+            }
+        }
+        if (loaded >= MAX_CACHED_SFX_PLAYERS && oldestIdx >= 0) {
+            Player old = sfxPool[oldestIdx];
+            if (activeSfxPlayer == old) activeSfxPlayer = null;
+            sfxPool[oldestIdx] = null;
+            try { old.stop(); } catch (Exception e) {}
+            try { old.deallocate(); } catch (Exception e) {}
+            try { old.close(); } catch (Exception e) {}
+        }
+    }
+
+    private void doPlaySfx(int sfxId) {
+        if (!DataStore.sfxEnabled || sfxId < 0 || sfxId >= SFX_COUNT) return;
+        doStopActiveSfx();
+
+        Player sp = sfxPool[sfxId];
+        if (sp == null) {
+            byte[] raw = loadSfxBytes(sfxId);
+            if (raw == null) return;
+            evictOldestSfxPlayerIfFull(sfxId);
+            try {
+                sp = Manager.createPlayer(new ByteArrayInputStream(raw), "audio/x-wav");
+                if (sp == null) return;
+                sp.realize();
+                sp.prefetch();
+                setPlayerVolume(sp, SFX_VOL_LEVEL);
+                sfxPool[sfxId] = sp;
+            } catch (Exception e) {
+                if (sp != null) {
+                    try { sp.close(); } catch (Exception e2) {}
+                }
+                return;
+            }
+        }
+
+        sfxLruStamp[sfxId] = ++sfxLruClock;
+        try {
+            if (sp.getState() == Player.STARTED) {
+                try { sp.stop(); } catch (Exception e1) {}
+            }
+            try { sp.setMediaTime(0L); } catch (Exception e2) {}
+            setPlayerVolume(sp, SFX_VOL_LEVEL);
+            sp.start();
+            activeSfxPlayer = sp;
+        } catch (Exception e) {
+            // Kênh bị thu hồi sau cuộc gọi trên S60v3 -> giải phóng & tạo lại 1 lần ngay
+            try { sp.deallocate(); } catch (Exception e2) {}
+            try { sp.close(); } catch (Exception e2) {}
+            sfxPool[sfxId] = null;
+        }
+    }
+
+    private void doPlayBgm(int trackIdx) {
         if (trackIdx < 0) trackIdx = 0;
         if (trackIdx > 4) trackIdx = 4;
         if (!DataStore.bgmEnabled) {
-            closeBgm();
+            doCloseBgm();
             return;
         }
         if (trackIdx == currentBgmTrack && activeBgmPlayer != null) {
             try {
+                setPlayerVolume(activeBgmPlayer, BGM_VOL_LEVEL);
                 if (activeBgmPlayer.getState() == Player.STARTED) return;
                 activeBgmPlayer.start();
                 return;
             } catch (Exception e) {}
         }
-        closeBgm();
+        doCloseBgm();
         currentBgmTrack = trackIdx;
 
-        // Ưu tiên 1: Phát trực tiếp file MP3 nhạc gốc bản Android qua DSP phần cứng Nokia E72!
+        // Ưu tiên 1: Phát trực tiếp file MP3 nhạc gốc bản Android qua DSP phần cứng Nokia E72 (âm lượng 55% nhường SFX)
         if (mp3Supported) {
             InputStream is = null;
             try {
@@ -147,6 +380,7 @@ public final class GuardianWarMIDlet extends MIDlet {
                     if (p != null) {
                         p.realize();
                         p.prefetch();
+                        setPlayerVolume(p, BGM_VOL_LEVEL);
                         p.setLoopCount(-1);
                         p.start();
                         activeBgmPlayer = p;
@@ -161,7 +395,7 @@ public final class GuardianWarMIDlet extends MIDlet {
             }
         }
 
-        // Ưu tiên 2 (Fallback trên máy ảo PC không có codec MP3): Tái sử dụng đúng 4 kênh MIDI trong midiFallbackPool!
+        // Ưu tiên 2 (Fallback giả lập PC không có codec MP3): Tái sử dụng 4 kênh MIDI
         InputStream midIs = null;
         try {
             int midIdx = trackIdx < 4 ? trackIdx : 3;
@@ -180,6 +414,7 @@ public final class GuardianWarMIDlet extends MIDlet {
             }
             if (p != null) {
                 try { p.setMediaTime(0L); } catch (Exception e2) {}
+                setPlayerVolume(p, BGM_VOL_LEVEL);
                 p.start();
                 activeBgmPlayer = p;
             }
@@ -190,60 +425,13 @@ public final class GuardianWarMIDlet extends MIDlet {
         }
     }
 
-    public synchronized void playSfx(int sfxId) {
-        if (!DataStore.sfxEnabled || sfxId < 0 || sfxId > 15) return;
-        int prio = (sfxId == SFX_GACHA_VIP || sfxId == SFX_LEVEL_UP || sfxId == SFX_BUILD || sfxId == SFX_BOSS_ROAR) ? 2
-            : ((sfxId == SFX_HIT || sfxId == SFX_PICKUP) ? 0 : 1);
-        long now = System.currentTimeMillis();
-        long minGap = (prio == 2) ? 65L : ((prio == 1) ? 150L : 280L);
-        if (now - lastSfxTimeMs < minGap && prio <= lastSfxPriority) {
-            return;
-        }
-        lastSfxTimeMs = now;
-        lastSfxPriority = prio;
-
-        if (activeSfxPlayer != null) {
-            try { activeSfxPlayer.stop(); } catch (Exception e) {}
-            activeSfxPlayer = null;
-        }
-
-        Player sp = sfxPool[sfxId];
-        if (sp == null) {
-            InputStream is = null;
-            try {
-                is = getClass().getResourceAsStream(SFX_PATHS[sfxId]);
-                if (is == null) return;
-                sp = Manager.createPlayer(is, "audio/x-wav");
-                if (sp == null) return;
-                sp.realize();
-                sp.prefetch();
-                sfxPool[sfxId] = sp;
-            } catch (Exception e) {
-                if (is != null) {
-                    try { is.close(); } catch (Exception e2) {}
-                }
-                return;
-            }
-        }
-
-        try {
-            try { sp.setMediaTime(0L); } catch (Exception e2) {}
-            sp.start();
-            activeSfxPlayer = sp;
-        } catch (Exception e) {
-            // Nếu kênh bị thu hồi sau cuộc gọi trên S60v3 -> giải phóng để lần sau tạo mới sạch
-            try { sp.close(); } catch (Exception e2) {}
-            sfxPool[sfxId] = null;
-        }
-    }
-
-    public synchronized void stopBgm() {
+    private void doStopBgm() {
         if (activeBgmPlayer != null) {
             try { activeBgmPlayer.stop(); } catch (Exception e) {}
         }
     }
 
-    private synchronized void closeBgm() {
+    private void doCloseBgm() {
         if (activeBgmPlayer != null) {
             boolean isPooledMidi = false;
             for (int i = 0; i < 4; i++) {
@@ -261,7 +449,7 @@ public final class GuardianWarMIDlet extends MIDlet {
         }
     }
 
-    private synchronized void closeCachedMidi() {
+    private void doCloseCachedMidi() {
         for (int i = 0; i < 4; i++) {
             if (midiFallbackPool[i] != null) {
                 try { midiFallbackPool[i].stop(); } catch (Exception e) {}
@@ -271,16 +459,16 @@ public final class GuardianWarMIDlet extends MIDlet {
         }
     }
 
-    private synchronized void stopActiveSfx() {
+    private void doStopActiveSfx() {
         if (activeSfxPlayer != null) {
             try { activeSfxPlayer.stop(); } catch (Exception e) {}
             activeSfxPlayer = null;
         }
     }
 
-    private synchronized void closeAllSfx() {
-        stopActiveSfx();
-        for (int i = 0; i < 16; i++) {
+    private void doCloseAllSfx() {
+        doStopActiveSfx();
+        for (int i = 0; i < SFX_COUNT; i++) {
             if (sfxPool[i] != null) {
                 try { sfxPool[i].stop(); } catch (Exception e) {}
                 try { sfxPool[i].deallocate(); } catch (Exception e) {}

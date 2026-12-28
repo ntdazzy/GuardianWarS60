@@ -1413,6 +1413,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             int pSpr = (DataStore.heroGroup[hIdx] == 2) ? ((hIdx & 1) == 0 ? 1 : 3) : 0;
             spawnProjectile(true, pSpr, sqX[slot], sqY[slot] - 15, tx, ty - 15, dmg, tmpCrit[0]);
             if (lastProjIdx >= 0) prjOwner[lastProjIdx] = slot;
+            midlet.playSfx(GuardianWarMIDlet.SFX_BOW_SHOT);
         } else {
             spawnVfx(0, tx, ty - 16, 0xFFE468);
             midlet.playSfx(GuardianWarMIDlet.SFX_HIT);
@@ -1544,7 +1545,9 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 int cx = (vfxId == 1) ? sqX[slot] : tx;
                 int cy = (vfxId == 1) ? sqY[slot] : ty;
                 spawnVfx(vfxId, cx, cy - 16, 0xFFD848);
-                midlet.playSfx(GuardianWarMIDlet.SFX_SK_SWORD);
+                int sfx = (vfxId == 1) ? GuardianWarMIDlet.SFX_SK_WIND
+                    : ((vfxId == 9) ? GuardianWarMIDlet.SFX_SK_EARTH : GuardianWarMIDlet.SFX_SK_SWORD);
+                midlet.playSfx(sfx);
                 if (slot == 0) triggerScreenShake(4);
                 int dmg = computeRollDamage(hIdx, 240 + skBonus, false, tmpCrit);
                 damageEnemiesInRadius(slot, cx, cy, 62, dmg, tmpCrit[0]);
@@ -1580,7 +1583,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                     if (wasDead) { sqX[i] = leaderX + FORM_DX[i]; sqY[i] = leaderY + FORM_DY[i]; }
                 }
                 spawnVfx(vfxId, leaderX, leaderY - 14, 0x58FF98);
-                midlet.playSfx(GuardianWarMIDlet.SFX_LEVEL_UP);
+                midlet.playSfx(GuardianWarMIDlet.SFX_SK_HEAL);
                 if (vfxId == 10) {
                     int dmg = computeRollDamage(hIdx, 200 + skBonus, false, tmpCrit);
                     damageEnemiesInRadius(slot, sqX[slot], sqY[slot], 60, dmg, tmpCrit[0]);
@@ -1589,7 +1592,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             }
             case 5: // Lôi Điện Cửu Thiên Giáng Sét
             case 6: { // Băng Tinh Hàn Độc
-                midlet.playSfx(GuardianWarMIDlet.SFX_SK_THUNDER);
+                midlet.playSfx(vfxId == 6 ? GuardianWarMIDlet.SFX_SK_ICE : GuardianWarMIDlet.SFX_SK_THUNDER);
                 int dmg = computeRollDamage(hIdx, 225 + skBonus, false, tmpCrit);
                 int hits = 0;
                 int col = (vfxId == 5) ? 0x68D8FF : 0x98F0FF;
@@ -1610,7 +1613,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             case 7: // Ám Ảnh Tử Thần Trảm (100% Chí mạng!)
             case 11: { // Xúc Tu Vực Thẳm
                 spawnVfx(vfxId, tx, ty - 16, 0xE058FF);
-                midlet.playSfx(GuardianWarMIDlet.SFX_SK_SWORD);
+                midlet.playSfx(GuardianWarMIDlet.SFX_SK_DARK);
                 int dmg = computeRollDamage(hIdx, 315 + skBonus, true, tmpCrit);
                 damageEnemyTarget(slot, targetCode, dmg, true);
                 break;
