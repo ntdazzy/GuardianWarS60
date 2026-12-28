@@ -12,6 +12,9 @@ docs/
 # Emulator downloaded automatically by run_test.ps1
 tools-guardian-war/test/lib/
 
+# Generated optional PC-emulator PCM BGM chunks (re-create with bgm_fallback.py)
+tools-guardian-war/res/pcm/
+
 # Stale metadata from the original asset extractor
 tools-guardian-war/asset_manifest.json
 

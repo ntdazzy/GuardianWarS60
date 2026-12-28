@@ -68,6 +68,12 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     private int defenseTreeHp = 0;
     private int defenseTreeMaxHp = 0;
     private long pvpMatchDmg = 0L;
+    public final long[] pvpHeroDmg = new long[6];
+    public final long[] pvpHeroHeal = new long[6];
+    public final int[] pvpHeroIdSnap = { -1, -1, -1, -1, -1, -1 };
+    public boolean pvpLastWon = true;
+    public int pvpLastMedals = 15;
+    public int pvpLastPts = 35;
     private final Random pvpRng = new Random();
 
     private static final int[] WORLD_TREE_XS = { 195, 285, 385, 465, 225, 335, 455, 645, 755, 855, 675, 825 };
@@ -104,14 +110,10 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     private int camY = 0;
     private int camShakeTicks = 0;
     private int activeMapId = 0;
+    private int bridgeY, exitY, lairX, lairY;
 
-    private static final int[] MAP_FALLBACK_RGB = {
-        0x68A442, 0x64A03E, 0x2F785C, 0xCE9854, 0x68A8CC,
-        0x52342C, 0x362C4A, 0x242236, 0x323E58, 0x4E3E2A
-    };
-
-    private static final int[] FORM_DX = { 0, -24, 24, -30, 30, 0 };
-    private static final int[] FORM_DY = { 0, -14, -14, 15, 15, 26 };
+    private static final int[] FORM_DX = { 0, -44, 44, -52, 52, 0 };
+    private static final int[] FORM_DY = { -20, -26, -26, 20, 20, 32 };
 
     public int leaderX = 360;
     public int leaderY = 280;
@@ -123,6 +125,17 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     private final int[] sqY = new int[6];
     private final int[] sqHp = new int[6];
     private final int[] sqMaxHp = new int[6];
+    private final int[] aimTarget = new int[6], aimPoint = new int[6];
+    private final int[] target = new int[6];
+    private final int[] castPause = new int[6];
+    private final int[] haste = new int[6];
+    private int teamHasteTicks, ghostTicks;
+    private int bossTextDamage, bossTextTicks;
+    private boolean bossTextCrit;
+    private static final int[] RING_X = {-100,-54,54,100,54,-54};
+    private static final int[] RING_Y = {0,-72,-72,0,72,72};
+    private static final int[] ARC_X = { -40, 40, -22, 22, -22, 22 };
+    private static final int[] ARC_Y = { 0, 0, -33, -33, 33, 33 };
     private final int[] sqAtkCd = new int[6];
     private final int[] sqSkill1Cd = new int[6];
     private final int[] sqSkill2Cd = new int[6];
@@ -167,7 +180,10 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     private final int[] propExtra = new int[MAX_PROPS];
     private int chopAnimTick = 0;
 
-    private static final int MAX_MOBS = 16;
+    private static final int MAX_MOBS = 24;
+    private final int[] assigned = new int[MAX_MOBS + 1];
+    private final int[] mobLevel = new int[MAX_MOBS];
+    private final boolean[] elite = new boolean[MAX_MOBS];
     private final boolean[] mobAlive = new boolean[MAX_MOBS];
     private final int[] mobType = new int[MAX_MOBS];
     private final boolean[] mobIsBotHero = new boolean[MAX_MOBS];
@@ -242,7 +258,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     private int rollSlot;                        // ô đội hình đang tính sát thương
 
     // Triệu hồi phân thân / Đệ cây / Slime trên chiến trường (Zero-GC, tối đa 4 thực thể đồng thời)
-    private static final int MAX_SUMMONS = 4;
+    private static final int MAX_SUMMONS = 8;
     private final int[] sumLife = new int[MAX_SUMMONS];
     private final int[] sumX = new int[MAX_SUMMONS];
     private final int[] sumY = new int[MAX_SUMMONS];
@@ -252,7 +268,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     private final byte[] sumKind = new byte[MAX_SUMMONS]; // 0=Phân thân tướng, 1=Đệ cây, 2=Slime, 3=Linh hồn
 
     // 12 Dải Hiệu ứng Chiêu thức đa frame 52x52 (/vfx/fx00..11.png: 6 frame x 3 tick = 18 tick @ 60FPS!)
-    private static final int MAX_VFX = 20;
+    private static final int MAX_VFX = 64;
     private final int[] vfxLife = new int[MAX_VFX];
     private final int[] vfxMaxLife = new int[MAX_VFX];
     private final int[] vfxStripId = new int[MAX_VFX];
@@ -275,11 +291,21 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     private final int[] fltCol = new int[MAX_FLOATS];
     private final String[] fltTxt = new String[MAX_FLOATS];
 
-    private final int[] sortKey = new int[96];
-    private final int[] sortRef = new int[96];
+    // Hệ thống bản đồ nhiều lớp 2.5D: va chạm công trình AABB + lớp tiền cảnh mái nhà/cổng vòm/tán cây Y-sorted
+    private static final int MAX_COLLIDERS = 20;
+    private int colliderCount = 0;
+    private final int[] colX1 = new int[MAX_COLLIDERS], colY1 = new int[MAX_COLLIDERS];
+    private final int[] colX2 = new int[MAX_COLLIDERS], colY2 = new int[MAX_COLLIDERS];
+    private static final int MAX_ROOFS = 16;
+    private int roofCount = 0;
+    private final int[] roofX = new int[MAX_ROOFS], roofY = new int[MAX_ROOFS];
+    private final int[] roofSortY = new int[MAX_ROOFS], roofKind = new int[MAX_ROOFS], roofReqBldg = new int[MAX_ROOFS];
+
+    private final int[] sortKey = new int[128];
+    private final int[] sortRef = new int[128];
 
     private String toastText = null;
-    private int toastTicks = 0;
+    public int toastTicks = 0;
     private int toastColor = PixFont.COL_GOLD;
 
     // Chuỗi Liên Trảm COMBO, Chống đè chữ chiêu, Tạm nhường tay lái Auto-Farm & Hạt thời tiết Quần xã 60 FPS (Zero-GC!)
@@ -393,6 +419,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         tickCount++;
         if (appState == STATE_PLAY) {
             updateIdleMines60Hz();
+            UIRenderer.tickEvents(this);
             if (dlgActive) {
                 // Hộp thoại chân dung đang hiển thị
             } else if (menuState == UIRenderer.MENU_NONE) {
@@ -459,12 +486,13 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             if (DataStore.townBldgBuilt[6] != 0) {
                 int gCap = DataStore.goldMineLv * 1200;
                 int cCap = DataStore.crystalMineLv * 80;
+                int mineBonus = 100 + DataStore.getOutpostMineBonusPct();
                 if (DataStore.storedMineGold < gCap) {
-                    DataStore.storedMineGold += 6 + DataStore.goldMineLv * 4;
+                    DataStore.storedMineGold += ((6 + DataStore.goldMineLv * 4) * mineBonus) / 100;
                     if (DataStore.storedMineGold > gCap) DataStore.storedMineGold = gCap;
                 }
                 if (DataStore.storedMineCrystal < cCap) {
-                    DataStore.storedMineCrystal += 1 + (DataStore.crystalMineLv >> 1);
+                    DataStore.storedMineCrystal += ((1 + (DataStore.crystalMineLv >> 1)) * mineBonus) / 100;
                     if (DataStore.storedMineCrystal > cCap) DataStore.storedMineCrystal = cCap;
                 }
             }
@@ -500,7 +528,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         tutClimaxTriggered = false;
         DataStore.getFieldBldgSheet();
         activeMapId = 7; // Bản đồ Lâu Đài Bóng Tối MapTutorial có Móng Vuốt Quỷ & Thảm Đỏ!
-        DataStore.getMapImage(activeMapId);
+        DataStore.selectTerrain(activeMapId);
 
         worldW = 720;
         worldH = 360;
@@ -527,7 +555,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         spawnMob(2, eGuard, false, 385, 205, 3);
         spawnMob(3, eGuard, false, 455, 180, 4);
 
-        int luciferIdx = DataStore.bossCount - 1;
+        int luciferIdx = DataStore.LUCIFER;
         spawnBoss(luciferIdx, 595, 185, 30, "Chúa tể bóng tối");
         bossMaxHp = 50000;
         bossHp = bossMaxHp;
@@ -557,7 +585,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         if (tutClimaxTriggered) return;
         tutClimaxTriggered = true;
         heldDirs = 0;
-        int luciferIdx = DataStore.bossCount - 1;
+        int luciferIdx = DataStore.LUCIFER;
         int renna = DataStore.findHeroByOrigId(1003);
         if (renna < 0) renna = 2;
 
@@ -610,6 +638,10 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         for (int i = 0; i < 6; i++) {
             int hi = (i < maxS) ? DataStore.squad[i] : -1;
             if (hi >= 0 && DataStore.heroLv[hi] <= 0) hi = -1;
+            if (sqHeroIdx[i] != hi) {
+                target[i] = -1;
+                sqSkill1Cd[i] = sqSkill2Cd[i] = castPause[i] = waveCount[i] = 0;
+            }
             sqHeroIdx[i] = hi;
             if (hi >= 0) {
                 int mhp = DataStore.getHeroMaxHp(hi);
@@ -625,7 +657,9 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                     sqY[i] = leaderY + FORM_DY[i];
                 }
                 DataStore.getHeroSheet(hi);
+                prepareSpells(i,hi);
             } else {
+                prepareSpells(i,-1);
                 sqHp[i] = 0;
                 sqMaxHp[i] = 0;
             }
@@ -656,6 +690,14 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         }
     }
 
+    public boolean saveProgress() {
+        synchronized (stateLock) {
+            if (menuState == UIRenderer.MENU_GACHA) UIRenderer.finishSpin(this,rng);
+            collectAllRemainingDrops();
+            return DataStore.saveGame();
+        }
+    }
+
     private void collectAllRemainingDrops() {
         if (playMode == MODE_TUTORIAL) return;
         for (int i = 0; i < MAX_DROPS; i++) {
@@ -671,18 +713,25 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         bldgCount = 0;
         npcCount = 0;
         propCount = 0;
+        colliderCount = 0;
+        roofCount = 0;
         bossAlive = false;
         bossRespawn = 0;
         bossHitFlash = 0;
         for (int i = 0; i < MAX_MOBS; i++) {
             mobAlive[i] = false;
+            elite[i] = false;
             mobRespawn[i] = 0;
             mobIsBotHero[i] = false;
             mobHitFlash[i] = 0;
         }
         for (int i = 0; i < MAX_PROJS; i++) prjActive[i] = false;
         for (int i = 0; i < MAX_AOE; i++) aoeTimer[i] = 0;
-        for (int i = 0; i < MAX_VFX; i++) vfxLife[i] = 0;
+        for (int i = 0; i < MAX_VFX; i++) {
+            vfxLife[i] = sig[i] = 0;
+            sigSheet[i] = null;
+        }
+        skillShoutCd = 0;
         for (int i = 0; i < MAX_DROPS; i++) drpLife[i] = 0;
         for (int i = 0; i < MAX_FLOATS; i++) fltLife[i] = 0;
         clearStatusEffects();
@@ -694,6 +743,16 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         for (int i = 0; i < MAX_SUMMONS; i++) sumLife[i] = 0;
         teamDefT = 0; teamAtkT = 0; teamHotT = 0; teamCleanseT = 0; teamCritBuffT = 0;
         bossCurseT = 0; bossStunT = 0; bossStunCdT = 0; bossFreezeT = 0; bossDotT = 0; bossDotKind = 0;
+        teamHasteTicks = ghostTicks = 0;
+        bossTextDamage = bossTextTicks = 0;
+        bossTextCrit = false;
+        comboCount = comboTimer = 0;
+        bridgeClearing = exitClearing = 0;
+        for (int s = 0; s < 6; s++) {
+            aimTarget[s] = target[s] = -1;
+            castPause[s] = haste[s] = sqSkill1Cd[s] = sqSkill2Cd[s] = 0;
+            waveCount[s] = 0;
+        }
         pendingHitFx = 0;
     }
 
@@ -709,6 +768,27 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         bldgLabel[bldgCount] = label;
         bldgBuildLabel[bldgCount] = (rmSlot >= 4 && label != null) ? ("Xây " + label) : label;
         bldgCount++;
+    }
+
+    private void addCollider(int x1, int y1, int x2, int y2) {
+        if (colliderCount >= MAX_COLLIDERS) return;
+        colX1[colliderCount] = x1; colY1[colliderCount] = y1;
+        colX2[colliderCount] = x2; colY2[colliderCount] = y2;
+        colliderCount++;
+    }
+
+    private void addRoof(int kind, int x, int y, int sortY) {
+        addRoof(kind, x, y, sortY, -1);
+    }
+
+    private void addRoof(int kind, int x, int y, int sortY, int reqTownBldg) {
+        if (roofCount >= MAX_ROOFS) return;
+        roofKind[roofCount] = kind;
+        roofX[roofCount] = x;
+        roofY[roofCount] = y;
+        roofSortY[roofCount] = sortY;
+        roofReqBldg[roofCount] = reqTownBldg;
+        roofCount++;
     }
 
     private void addTownNpc(int row, int x, int y, int rmSlot) {
@@ -747,22 +827,22 @@ public final class GWCanvas extends GameCanvas implements Runnable {
 
         if (DataStore.isTownZone(zIdx)) {
             activeMapId = 0;
-            DataStore.getMapImage(0);
+            DataStore.selectTerrain(10);
             DataStore.getTownBldgSheet();
             worldW = 720;
             worldH = 520;
             int treeK = DataStore.zoneTree[zIdx] & 7;
 
             // 4 Công trình xây sẵn + 4 Công trình thuộc Lộ trình Xây dựng Caerleon (4..7)!
-            addBuilding(true, 0,  0,  360, 272, -1,                        -1, "Cây ước nguyện");
+            addBuilding(true, 0,  0,  317, 272, -1,                        -1, "Cây ước nguyện");
             addBuilding(true, 1,  2,  208, 255, UIRenderer.MENU_GACHA,     -1, "Cổng khải huyền");
             addBuilding(true, 9,  9,  212, 376, UIRenderer.MENU_EVENT,     -1, "Sự kiện & Nhiệm vụ");
-            addBuilding(true, 10, 10, 360, 178, UIRenderer.MENU_ROADMAP,   -1, "Lộ trình Thế giới");
+            addBuilding(true, 10, 10, 304, 178, UIRenderer.MENU_ROADMAP,   -1, "Lộ trình Thế giới");
 
             addBuilding(true, 4,  4,  496, 168, UIRenderer.MENU_FORGE,      4, "Lò rèn");
             addBuilding(true, 3,  3,  226, 166, UIRenderer.MENU_TRAINING,   5, "Sân huấn luyện");
             addBuilding(true, 5,  5,  506, 376, UIRenderer.MENU_MINE,       6, "Tháp mỏ & Đổi đồ");
-            addBuilding(true, 6,  7,  526, 268, UIRenderer.MENU_CHALLENGE,  7, "Khinh khí cầu");
+            addBuilding(true, 6,  7,  570, 305, UIRenderer.MENU_CHALLENGE,  7, "Khinh khí cầu");
             addBuilding(true, 8,  8,  360, 412, UIRenderer.MENU_PET,        7, "Trại thú cưng");
 
             int outZone = (zIdx + 1 < DataStore.zoneCount) ? (zIdx + 1) : 1;
@@ -773,7 +853,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             addTownNpc(0, 456, 180,  4); // Thợ rèn đập búa bên Lò rèn
             addTownNpc(1, 268, 178,  5); // Kiếm sư bên Sân huấn luyện
             addTownNpc(4, 466, 386,  6); // Thợ mỏ bên Tháp mỏ tự động
-            addTownNpc(2, 484, 278,  7); // Thuyền trưởng bên Khinh khí cầu
+            addTownNpc(2, 532, 320,  7); // Thuyền trưởng bên Khinh khí cầu
             addTownNpc(5, 250, 386, -1); // Thương nhân bên Bảng Sự kiện
 
             addProp(22, 306, 122, 0, -1);
@@ -791,13 +871,27 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             addProp(7,     98,  265, 40, -1);
             addProp(8,     622, 265, 40, -1);
 
+            // Lớp tiền cảnh 2.5D Làng Caerleon: cổng vòm Bắc + mái nhà + tán cây che đầu nhân vật khi đi phía sau!
+            addRoof(0, 360, 108, 114);
+            addCollider(320, 74, 336, 108);
+            addCollider(384, 74, 400, 108);
+            addRoof(1, 265, 92, 100);
+            addRoof(1, 455, 92, 100);
+            addRoof(2, 142, 224, 238);
+            addRoof(2, 578, 224, 238);
+
             leaderX = 360;
             leaderY = (entrySide == 1) ? 105 : 318;
             midlet.playBgm(0);
         } else {
             int bio = DataStore.zoneBiome[zIdx] & 0xFF;
             activeMapId = (bio >= 1 && bio <= 6) ? bio : 1;
-            DataStore.getMapImage(activeMapId);
+            DataStore.selectTerrain(10 + zIdx);
+            int off = zIdx * 8;
+            bridgeY = DataStore.routes[off];
+            exitY = DataStore.routes[off+1];
+            lairX = DataStore.routes[off+2];
+            lairY = DataStore.routes[off+3];
             DataStore.getFieldBldgSheet();
             worldW = 980;
             worldH = 540;
@@ -808,6 +902,14 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             addBuilding(false, 7, 7, 46,  270, -3, -1, DataStore.zoneName[zIdx - 1]);
             addBuilding(false, 0, 1, 132, 205, -1, -1, "Trại nghỉ");
             addBuilding(false, 4, 5, 132, 342, UIRenderer.MENU_ROADMAP, -1, "Cổng Lộ trình");
+            if (zIdx == 10 || zIdx == 15) {
+                addBuilding(false, 2, 3, 214, 354, -5, -1, zIdx == 10 ? "Tiền đồn W2" : "Tiền đồn W3");
+                addCollider(198, 338, 230, 356);
+            }
+            addCollider(116, 188, 148, 206);
+            int archKind = zIdx < 10 ? 0 : (zIdx < 15 ? 3 : 4);
+            addRoof(archKind, 488, bridgeY + 12, bridgeY + 20);
+            addRoof(zIdx >= 15 ? 4 : 2, 132, 186, 202);
 
             int dLink = DataStore.zoneDungeonLink[zIdx];
             if (dLink >= 0 && dLink < DataStore.dungeonCount) {
@@ -817,13 +919,13 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             if (zIdx + 1 < DataStore.zoneCount) {
                 boolean nextUnl = (DataStore.zoneUnlocked[zIdx + 1] != 0);
                 if (nextUnl) DataStore.zoneInnerFogCleared[zIdx] = 1;
-                addBuilding(false, nextUnl ? 7 : 6, nextUnl ? 7 : 6, 926, 270, -2, -1, DataStore.zoneName[zIdx + 1]);
+                addBuilding(false, nextUnl ? 7 : 6, nextUnl ? 7 : 6, 926, exitY, -2, -1, DataStore.zoneName[zIdx + 1]);
             }
 
-            addProp(10, 520, 95,  0, -1);
-            addProp(10, 520, 465, 0, -1);
-            addProp(21, 512, 224, 0, -1);
-            addProp(20, 512, 326, 0, -1);
+            addProp(10, 485, 83,  0, -1);
+            addProp(10, 490, 465, 0, -1);
+            addProp(21, 505, bridgeY - 48, 0, -1);
+            addProp(20, 505, bridgeY + 48, 0, -1);
             if (DataStore.zoneWorld[zIdx] >= 2) {
                 addProp(11, 635, 175, 0, -1);
                 addProp(11, 635, 385, 0, -1);
@@ -831,18 +933,18 @@ public final class GWCanvas extends GameCanvas implements Runnable {
 
             for (int t = 0; t < 12; t++) {
                 int tk = (t % 3 == 1 && treeSpr == 0) ? 1 : treeSpr;
-                addProp(tk, WORLD_TREE_XS[t], WORLD_TREE_YS[t], 30 + recLv * 4, -1);
+                addProp(tk, WORLD_TREE_XS[t] + (t * 37 + zIdx * 19) % 55 - 27, WORLD_TREE_YS[t] + (zIdx * 33 + t * 11) % 71 - 35, 30 + recLv * 4, -1);
             }
             for (int m = 0; m < 4; m++) {
-                addProp((m & 1) == 0 ? 7 : 8, WORLD_MINE_XS[m], WORLD_MINE_YS[m], 40 + recLv * 5, -1);
+                addProp((m & 1) == 0 ? 7 : 8, WORLD_MINE_XS[m] + zIdx * 21 % 51 - 25, WORLD_MINE_YS[m] + (zIdx * 17 + m * 37) % 93 - 46, 40 + recLv * 5, -1);
             }
 
-            addProp(DataStore.zoneChestDone[zIdx] != 0 ? 13 : 12, 775, 425, 1, -1);
+            addProp(DataStore.zoneChestDone[zIdx] != 0 ? 13 : 12, DataStore.routes[off+6], DataStore.routes[off+7], 1, -1);
 
             int rescueHero = DataStore.zoneRescueHero[zIdx];
             if (rescueHero >= 0 && DataStore.zoneRescueDone[zIdx] == 0) {
-                int cx = (zIdx == 1) ? 365 : 685;
-                int cy = (zIdx == 1) ? 395 : 418;
+                int cx = DataStore.routes[off+4];
+                int cy = DataStore.routes[off+5];
                 addProp(14, cx, cy, 1, rescueHero);
             }
 
@@ -850,16 +952,29 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             int e2 = DataStore.zoneEnemy2[zIdx] % DataStore.enemyCount;
             DataStore.getEnemySheet(e1);
             DataStore.getEnemySheet(e2);
-            for (int i = 0; i < 5; i++) {
-                spawnMob(i, (i & 1) == 0 ? e1 : e2, false, 235 + i * 56, 215 + ((i * 53) % 110), recLv);
-            }
-            for (int i = 5; i < 11; i++) {
-                spawnMob(i, (i & 1) == 0 ? e2 : e1, false, 625 + (i - 5) * 38, 200 + (((i - 5) * 61) % 140), recLv + 1);
+            // Bốn nhóm, hai thủ lĩnh. Đặt lệch đường chính để có khoảng đi vòng.
+            int e3 = (e2 + 1 + zIdx % 5) % DataStore.enemyCount;
+            int e4 = (e1 + 7 + zIdx % 4) % DataStore.enemyCount;
+            int pack = zIdx < 4 ? 4 : zIdx < 12 ? 5 : 6;
+            for (int i = 0; i < pack * 4; i++) {
+                int group = i / pack, n = i % pack;
+                int ax = group == 0 ? 224 : group == 1 ? 410 : group == 2 ? 656 : 830;
+                int ay = group == 0 ? 258 : group == 1 ? bridgeY : group == 2 ? (bridgeY + lairY) / 2 : lairY;
+                int px = ax + (n % 3 - 1) * 47 + (zIdx * 9 + group * 17) % 27;
+                int py = ay + (n / 3 * 2 - 1) * (30 + ((i * 29 + zIdx * 11) % 67));
+                int type = n == 0 ? (group % 2 == 0 ? e3 : e4) : (i % 2 == 0 ? e1 : e2);
+                spawnMob(i, type, false, px, py, recLv + group / 2);
+                if (n == 0 && (group == 1 || group == 3)) {
+                    elite[i] = true;
+                    mobMaxHp[i] *= 2;
+                    mobHp[i] = mobMaxHp[i];
+                    mobAtk[i] += mobAtk[i] / 2;
+                }
             }
 
             int bIdx = DataStore.zoneBossIdx[zIdx];
             if (bIdx >= 0 && bIdx < DataStore.bossCount) {
-                spawnBoss(bIdx, 825, 270, recLv, DataStore.bossName[bIdx]);
+                spawnBoss(bIdx, lairX, lairY, recLv, DataStore.bossName[bIdx]);
             }
 
             if (entrySide == 2) {
@@ -868,17 +983,20 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             } else {
                 leaderX = 92;
             }
-            leaderY = 270;
+            leaderY = entrySide == 2 ? exitY : 270;
             midlet.playBgm(DataStore.zoneWorld[zIdx] >= 2 ? 2 : 1);
         }
 
         for (int i = 0; i < 6; i++) {
             sqX[i] = leaderX + FORM_DX[i];
             sqY[i] = leaderY + FORM_DY[i];
+            if (!walkable(sqX[i], sqY[i])) { sqX[i] = leaderX; sqY[i] = leaderY; }
         }
         syncSquadFromData();
         healEntireSquad();
         snapCameraImmediate();
+        checkQuestAutoCompletion();
+        getQuestShortText();
         showToast(DataStore.zoneName[zIdx], PixFont.COL_GOLD);
     }
 
@@ -1099,14 +1217,25 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         closeMenuToGameplay();
         raidTimerTicks = 2700; // 45 giây @ 60 FPS
         raidTotalDmg = 0L;
-        setupArenaMap(7, 720, 360, true, true); // m7.png: Thánh Điện Lucifer!
-        int bIdx = DataStore.bossCount - 1;
-        spawnBoss(bIdx, 540, 185, 55, "Ma Vương Lucifer");
-        bossMaxHp = 600000;
-        bossHp = bossMaxHp;
-        midlet.playBgm(4);
-        midlet.playSfx(GuardianWarMIDlet.SFX_BOSS_ROAR);
-        showToast("Trùm thế giới Lucifer • 45 giây", PixFont.COL_RED);
+        int wb = DataStore.activeWorldBoss & 1;
+        if (wb == 1) {
+            setupArenaMap(6, 720, 360, true, false); // Đấu trường Bóng Tối cho Bạch tuộc bóng đêm
+            spawnBoss(DataStore.DARK_OCTOPUS, 540, 185, 65, DataStore.bossName[DataStore.DARK_OCTOPUS]);
+            bossMaxHp = 1200000;
+            bossHp = bossMaxHp;
+            midlet.playBgm(4);
+            midlet.playSfx(GuardianWarMIDlet.SFX_BOSS_ROAR);
+            showToast("Trùm TG 2: Bạch tuộc bóng đêm • 45s", PixFont.COL_VIP);
+        } else {
+            setupArenaMap(7, 720, 360, true, true); // m7.png: Thánh Điện Lucifer!
+            int bIdx = DataStore.LUCIFER;
+            spawnBoss(bIdx, 540, 185, 55, "Ma Vương Lucifer");
+            bossMaxHp = 600000;
+            bossHp = bossMaxHp;
+            midlet.playBgm(4);
+            midlet.playSfx(GuardianWarMIDlet.SFX_BOSS_ROAR);
+            showToast("Trùm thế giới Lucifer • 45 giây", PixFont.COL_RED);
+        }
     }
 
     public void startPvpArenaMode(boolean harderOpponent) {
@@ -1115,6 +1244,11 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         DataStore.bpExp += 30;
         playMode = MODE_PVP;
         pvpMatchDmg = 0L;
+        for (int i = 0; i < 6; i++) {
+            pvpHeroDmg[i] = 0L;
+            pvpHeroHeal[i] = 0L;
+            pvpHeroIdSnap[i] = DataStore.squad[i];
+        }
         closeMenuToGameplay();
         setupArenaMap(8, 540, 380, false, false); // m8.png: Vòng Đấu Trường Ngôi Sao Hoàng Gia!
         int oppLv = 5 + (DataStore.pvpRankPts - 900) / 35 + (harderOpponent ? 4 : 0);
@@ -1142,7 +1276,8 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             int botHero = ((pvpRng.nextInt() & 0x7FFFFFFF) % DataStore.heroCount);
             DataStore.getHeroSheet(botHero);
             spawnMob(i, botHero, true, 380 + (i % 2) * 44, 115 + (i / 2) * 74, oppLv);
-            long targetHp = (long) avgAtk * (harderOpponent ? 16L : 11L);
+            long targetHp = (long) avgAtk * (harderOpponent ? 33L : 22L);
+            if (DataStore.modNoCooldown) targetHp *= 4;
             if (targetHp > 4500000L) targetHp = 4500000L;
             if ((int) targetHp > mobMaxHp[i]) {
                 mobMaxHp[i] = (int) targetHp;
@@ -1160,7 +1295,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     private void setupArenaMap(int mapId, int w, int h, boolean addBraziers, boolean isLuciferThrone) {
         clearTransientEntities();
         activeMapId = mapId;
-        DataStore.getMapImage(mapId);
+        DataStore.selectTerrain(mapId);
         DataStore.getFieldBldgSheet();
         worldW = w;
         worldH = h;
@@ -1185,6 +1320,8 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     }
 
     private void spawnMob(int slot, int typeIdx, boolean isBotHero, int x, int y, int lv) {
+        mobLevel[slot] = lv;
+        elite[slot] = false;
         mobAlive[slot] = true;
         mobType[slot] = typeIdx;
         mobIsBotHero[slot] = isBotHero;
@@ -1250,6 +1387,8 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             if (comboTimer == 0) comboCount = 0;
         }
         if (skillShoutCd > 0) skillShoutCd--;
+        if (bridgeClearing > 0) bridgeClearing--;
+        if (exitClearing > 0) exitClearing--;
         if ((tickCount & 31) == 0 && playMode == MODE_WORLD) {
             checkQuestAutoCompletion();
         }
@@ -1274,6 +1413,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             // Ở 60 FPS: 2px/tick (~120px/s) siêu mượt, Tốc độ x2 = 4px/tick (~240px/s), Pet Rab tăng nhẹ tốc chạy!
             boolean petSpd = DataStore.hasPetSpeedBonus();
             int spd = DataStore.modFastSpeed ? 4 : ((((tickCount & (petSpd ? 1 : 3)) == 0) ? 3 : 2));
+            if (teamHasteTicks > 0 && (tickCount & 1) == 0) spd++;
             if (dx != 0 && dy != 0 && spd > 2) {
                 spd = (spd * 3) / 4;
             }
@@ -1283,18 +1423,10 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             int nextX = leaderX + dx * spd;
             int nextY = leaderY + dy * spd;
 
-            if (playMode == MODE_WORLD && !DataStore.isTownZone(DataStore.currentZone)) {
-                int z = DataStore.currentZone;
-                boolean fogOpen = (DataStore.zoneInnerFogCleared[z] != 0);
-                if (!fogOpen && nextX > 534) {
-                    nextX = 534;
-                } else if (fogOpen && leaderX <= 542 && nextX > 542 && (nextY < 236 || nextY > 304)) {
-                    nextX = 542;
-                } else if (fogOpen && leaderX >= 586 && nextX < 586 && (nextY < 236 || nextY > 304)) {
-                    nextX = 586;
-                }
+            if (playMode == MODE_WORLD) {
+                if (!walkable(nextX, leaderY)) nextX = leaderX;
+                if (!walkable(nextX, nextY)) nextY = leaderY;
             }
-
             leaderX = nextX;
             leaderY = nextY;
             if (leaderX < 28) leaderX = 28;
@@ -1345,6 +1477,13 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         int lim = (playMode == MODE_TUTORIAL) ? 4 : DataStore.maxSquadSlots();
         int aliveHeroes = 0;
         tickStatusEffects(lim);
+        if (teamHasteTicks > 0) teamHasteTicks--;
+        if (ghostTicks > 0) ghostTicks--;
+        if (bossTextTicks > 0 && --bossTextTicks == 0) flushBossText();
+        updateWaves();
+        boolean refresh = tickCount % 8 == 0;
+        for (int s = 0; s < lim; s++) if (target[s] >= 0 && !aliveTarget(target[s])) refresh = true;
+        if (refresh) pickTargets(lim);
         boolean anyThreatNear = (findNearestEnemyForHero(leaderX, leaderY, 168) != -1);
         if (anyThreatNear) {
             outOfCombatTicks = 0;
@@ -1370,6 +1509,8 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             int hi = sqHeroIdx[s];
             if (hi < 0 || sqHp[s] <= 0) continue;
             aliveHeroes++;
+            if (haste[s] > 0) haste[s]--;
+            if (castPause[s] > 0) castPause[s]--;
             if (sqAtkCd[s] > 0) sqAtkCd[s]--;
             if (sqSkill1Cd[s] > 0) sqSkill1Cd[s]--;
             if (sqSkill2Cd[s] > 0) sqSkill2Cd[s]--;
@@ -1378,56 +1519,58 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             int formX = leaderX + FORM_DX[s];
             int formY = leaderY + FORM_DY[s];
 
-            if (squadMoving) {
-                movePointTowards(s, formX, formY, DataStore.modFastSpeed ? 5 : 3);
+            int id = target[s];
+            boolean follow = !aliveTarget(id) || approxDist(leaderX, leaderY, sqX[s], sqY[s]) > 175;
+            if (!follow && squadMoving && approxDist(leaderX,leaderY,targetX(id),targetY(id)) > 116) follow = true;
+            if (follow) {
+                movePointTowards(s, formX, formY, DataStore.modFastSpeed ? 6 : 4);
                 sqFaceLeft[s] = leaderFaceLeft;
-                sqAnimFrame[s] = 2 + (((tickCount + s * 3) >> 2) % 3);
+                sqAnimFrame[s] = squadMoving ? 2 + (((tickCount+s*3)>>2)%3)
+                        : chopAnimTick > 0 ? 5 + (((tickCount+s*2)>>2)%3) : ((tickCount>>4)&1);
             } else {
-                int targetCode = findNearestEnemyForHero(sqX[s], sqY[s], 155);
-                if (targetCode != -1) {
-                    int tx = (targetCode == 999) ? bossX : mobX[targetCode];
-                    int ty = (targetCode == 999) ? bossY : mobY[targetCode];
-                    sqFaceLeft[s] = (tx < sqX[s]);
-                    int reach = DataStore.heroRange[hi] & 0xFFFF;
-                    int dist = approxDist(sqX[s], sqY[s], tx, ty);
-
-                    if (dist > reach) {
-                        if (approxDist(leaderX, leaderY, tx, ty) <= 125) {
-                            movePointTowards(s, tx, ty, DataStore.modFastSpeed ? 4 : 2);
-                            sqAnimFrame[s] = 2 + (((tickCount + s * 3) >> 2) % 3);
-                        } else {
-                            movePointTowards(s, formX, formY, 2);
-                            sqAnimFrame[s] = (tickCount >> 4) & 1;
-                        }
-                    } else {
-                        boolean hasActiveSk2 = (DataStore.heroLv[hi] >= 10 || playMode == MODE_TUTORIAL) && (DataStore.heroSk2Passive[hi] == 0);
-                        if (sqSkill1Cd[s] <= 0) {
-                            castHeroActiveSkill(s, hi, false, targetCode, tx, ty);
-                            int cd = (DataStore.heroSk1Cd[hi] & 0xFFFF) * 2; // quy đổi sang 60Hz
-                            if (raidCdrPct > 0) cd = (cd * (100 - raidCdrPct)) / 100;
-                            sqSkill1Cd[s] = DataStore.modNoCooldown ? 28 : (cd < 75 ? 75 : cd);
-                            sqAtkCd[s] = 26;
-                            sqAtkAnimTick[s] = 18;
-                        } else if (hasActiveSk2 && sqSkill2Cd[s] <= 0) {
-                            castHeroActiveSkill(s, hi, true, targetCode, tx, ty);
-                            int cd2 = (DataStore.heroSk2Cd[hi] & 0xFFFF) * 2;
-                            if (raidCdrPct > 0) cd2 = (cd2 * (100 - raidCdrPct)) / 100;
-                            sqSkill2Cd[s] = DataStore.modNoCooldown ? 36 : (cd2 < 100 ? 100 : cd2);
-                            sqAtkCd[s] = 26;
-                            sqAtkAnimTick[s] = 18;
-                        } else if (sqAtkCd[s] <= 0) {
-                            performHeroBasicAttack(s, hi, targetCode, tx, ty);
-                            int baseCd = (DataStore.heroIsRanged[hi] != 0) ? 38 : 32;
-                            int asp = DataStore.getSquadAtkSpdPct() + (teamAtkT > 0 ? 15 : 0) + (sqRageT[s] > 0 ? 35 : 0);
-                            int finCd = (baseCd * 100) / asp;
-                            sqAtkCd[s] = finCd < 14 ? 14 : finCd;
-                            sqAtkAnimTick[s] = 14;
-                        }
-                        sqAnimFrame[s] = (sqAtkAnimTick[s] > 0) ? (5 + (((18 - sqAtkAnimTick[s]) >> 1) % 3)) : ((tickCount >> 4) & 1);
+                int targetCode = id;
+                int tx = targetX(id), ty = targetY(id);
+                int reach = (DataStore.heroRange[hi] & 65535) + (id == 999 ? 25 : 0);
+                boolean ranged = DataStore.heroIsRanged[hi] != 0;
+                int dist = approxDist(sqX[s], sqY[s], tx, ty);
+                sqFaceLeft[s] = tx < sqX[s];
+                if ((tickCount+s)%8 == 0 || aimTarget[s] != id) {
+                    aimPoint[s] = nextCombatPoint(s,tx,ty,reach,ranged);
+                    aimTarget[s] = id;
+                }
+                int point = aimPoint[s];
+                int ax = point == 0 ? tx : point >> 16, ay = point == 0 ? ty : point & 65535;
+                if (dist > reach || (point != 0 && approxDist(sqX[s],sqY[s],ax,ay) > 4)) {
+                    movePointTowards(s, ax, ay, DataStore.modFastSpeed ? 5 : 3);
+                    sqAnimFrame[s] = 2 + (((tickCount+s*3)>>2)%3);
+                } else sqAnimFrame[s] = (tickCount>>4)&1;
+                if (dist <= reach) {
+                    boolean hasActiveSk2 = hi != 53 && (DataStore.heroLv[hi] >= 10 || playMode == MODE_TUTORIAL) && (DataStore.heroSk2Passive[hi] == 0);
+                    if (castPause[s] == 0 && sqSkill1Cd[s] <= 0 && hi != 1 && hi != 3) {
+                        castHeroActiveSkill(s, hi, false, targetCode, tx, ty);
+                        int cd = (DataStore.heroSk1Cd[hi] & 0xFFFF) * 2; // quy đổi sang 60Hz
+                        if (raidCdrPct > 0) cd = (cd * (100 - raidCdrPct)) / 100;
+                        sqSkill1Cd[s] = DataStore.modNoCooldown ? 28 : (cd < 75 ? 75 : cd);
+                        castPause[s] = DataStore.modNoCooldown ? 6 : 14;
+                        sqAtkCd[s] = 23;
+                        sqAtkAnimTick[s] = 18;
+                    } else if (castPause[s] == 0 && hasActiveSk2 && sqSkill2Cd[s] <= 0) {
+                        castHeroActiveSkill(s, hi, true, targetCode, tx, ty);
+                        int cd2 = (DataStore.heroSk2Cd[hi] & 0xFFFF) * 2;
+                        if (raidCdrPct > 0) cd2 = (cd2 * (100 - raidCdrPct)) / 100;
+                        sqSkill2Cd[s] = DataStore.modNoCooldown ? 36 : (cd2 < 100 ? 100 : cd2);
+                        castPause[s] = DataStore.modNoCooldown ? 6 : 14;
+                        sqAtkCd[s] = 23;
+                        sqAtkAnimTick[s] = 18;
+                    } else if (sqAtkCd[s] <= 0) {
+                        performHeroBasicAttack(s, hi, targetCode, tx, ty);
+                        int baseCd = (DataStore.heroIsRanged[hi] != 0) ? 38 : 32;
+                        int asp = DataStore.getSquadAtkSpdPct() + (haste[s] > 0 ? 30 : 0) + (teamAtkT > 0 ? 15 : 0) + (sqRageT[s] > 0 ? 35 : 0);
+                        int finCd = (baseCd * 100) / asp;
+                        sqAtkCd[s] = finCd < 14 ? 14 : finCd;
+                        sqAtkAnimTick[s] = 14;
                     }
-                } else {
-                    movePointTowards(s, formX, formY, 2);
-                    sqAnimFrame[s] = (chopAnimTick > 0) ? (5 + (((tickCount + s * 2) >> 2) % 3)) : ((tickCount >> 4) & 1);
+                    if (sqAtkAnimTick[s] > 0) sqAnimFrame[s] = 5 + (((18 - sqAtkAnimTick[s]) >> 1) % 3);
                 }
             }
         }
@@ -1477,16 +1620,113 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         updateSpecialArenaRules();
     }
 
+    private boolean walkable(int x, int y) {
+        if (playMode != MODE_WORLD) return true;
+        int z = DataStore.currentZone;
+        if (z != 0) {
+            if (x >= 525 && x <= 591 && (y < bridgeY - 32 || y > bridgeY + 32)) return false;
+            if (x > 523 && DataStore.zoneInnerFogCleared[z] == 0) return false;
+            if (y < 62 || y > 476) return false;
+        } else {
+            if (y < 104 && (x < 315 || x > 405)) return false;
+            if (y > 450 || x < 92 || x > 628) return false;
+            for (int i = 0; i < bldgCount; i++) {
+                if (bldgAction[i] == -4) continue;
+                int dx = x - bldgX[i], dy = y - bldgY[i];
+                if (dx > -26 && dx < 26 && dy >= -24 && dy <= 6) return false;
+            }
+        }
+        for (int c = 0; c < colliderCount; c++) {
+            if (x >= colX1[c] && x <= colX2[c] && y >= colY1[c] && y <= colY2[c]) return false;
+        }
+        return true;
+    }
+
+    private boolean crossRiver(int x, int tx) {
+        return playMode == MODE_WORLD && DataStore.currentZone != 0 &&
+               ((x <= 591 && tx > 591) || (x >= 525 && tx < 525));
+    }
+
     private void movePointTowards(int slot, int tx, int ty, int step) {
+        if (crossRiver(sqX[slot], tx)) {
+            ty = bridgeY;
+            if (sqY[slot] < bridgeY - 30 || sqY[slot] > bridgeY + 30) tx = sqX[slot];
+        }
         int dx = tx - sqX[slot], dy = ty - sqY[slot];
-        if (dx > step) sqX[slot] += step; else if (dx < -step) sqX[slot] -= step; else sqX[slot] = tx;
-        if (dy > step) sqY[slot] += step; else if (dy < -step) sqY[slot] -= step; else sqY[slot] = ty;
+        int x = sqX[slot] + (dx > step ? step : dx < -step ? -step : dx);
+        int y = sqY[slot] + (dy > step ? step : dy < -step ? -step : dy);
+        if (walkable(x, sqY[slot])) sqX[slot] = x;
+        if (walkable(sqX[slot], y)) sqY[slot] = y;
+        if (approxDist(sqX[slot], sqY[slot], leaderX, leaderY) > 195 && playMode == MODE_WORLD) {
+            sqX[slot] = leaderX;
+            sqY[slot] = leaderY;
+        }
     }
 
     private static int approxDist(int x1, int y1, int x2, int y2) {
         int dx = x1 - x2; if (dx < 0) dx = -dx;
         int dy = y1 - y2; if (dy < 0) dy = -dy;
         return (dx > dy) ? (dx + (dy >> 1)) : (dy + (dx >> 1));
+    }
+
+    private boolean aliveTarget(int id) {
+        return id == 999 ? bossAlive : id >= 0 && id < MAX_MOBS && mobAlive[id];
+    }
+
+    private int targetX(int id) { return id == 999 ? bossX : mobX[id]; }
+    private int targetY(int id) { return id == 999 ? bossY : mobY[id]; }
+
+    // Chọn lại theo đợt, không duyệt cả bãi cho từng tướng ở mỗi khung.
+    private void pickTargets(int lim) {
+        for (int i = 0; i <= MAX_MOBS; i++) assigned[i] = 0;
+        int z = DataStore.currentZone;
+        boolean sealed = playMode == MODE_WORLD && z > 0 && DataStore.zoneInnerFogCleared[z] == 0;
+        for (int s = 0; s < lim; s++) {
+            int hi = sqHeroIdx[s];
+            if (hi < 0 || sqHp[s] <= 0) { target[s] = -1; continue; }
+            int best = -1, score = 10000;
+            for (int i = 0; i <= MAX_MOBS; i++) {
+                int id = i == MAX_MOBS ? 999 : i;
+                if (!aliveTarget(id)) continue;
+                int x = targetX(id), y = targetY(id);
+                if (sealed && x > 523) continue;
+                if (approxDist(leaderX, leaderY, x, y) > 166) continue;
+                int d = approxDist(sqX[s], sqY[s], x, y);
+                if (d > 202) continue;
+                int cost = d + 75 * assigned[i] - (id == target[s] ? 32 : 0);
+                if (id != 999 && elite[id]) cost -= 16;
+                if (id != 999 && DataStore.heroIsRanged[hi] != 0 && mobHp[id] < mobMaxHp[id] / 3) cost -= 18;
+                if (cost < score) { score = cost; best = id; }
+            }
+            target[s] = best;
+            if (best >= 0) assigned[best == 999 ? MAX_MOBS : best]++;
+        }
+    }
+
+    private int nextCombatPoint(int s, int x, int y, int reach, boolean ranged) {
+        if (target[s] == 999) {
+            int radius = ranged ? reach - 9 : reach - 3;
+            int px = x + RING_X[s] * radius / 100;
+            int py = y + RING_Y[s] * radius / 100;
+            if (px >= 15 && px <= worldW-15 && py >= 45 && py < worldH-12 &&
+                    walkable(px,py) && approxDist(leaderX,leaderY,px,py) <= 177) return (px<<16)|py;
+        }
+        int best = 0, score = 99999;
+        for (int p = 0; p < 6; p++) {
+            int a = (s + p) % 6;
+            int tx = ranged ? x + (leaderX <= x ? -1 : 1) * (reach - 14 - (a % 2) * 16) : x + ARC_X[a] * (reach - 4) / 40;
+            int ty = ranged ? y + (a * 24 - 60) : y + ARC_Y[a] * (reach - 4) / 40;
+            if (tx < 15 || ty < 38 || tx >= worldW - 14 || ty >= worldH - 9 || !walkable(tx,ty)) continue;
+            if (approxDist(x,y,tx,ty) > reach || approxDist(leaderX,leaderY,tx,ty) > 180) continue;
+            int cost = approxDist(sqX[s], sqY[s], tx, ty) + p * 3;
+            for (int k = 0; k < 6; k++) {
+                if (s == k || sqHp[k] <= 0 || sqHeroIdx[k] < 0) continue;
+                int sep = approxDist(tx,ty,sqX[k],sqY[k]);
+                if (sep < 35) cost += (35 - sep) * 5;
+            }
+            if (cost < score) { best = (tx << 16) | ty; score = cost; }
+        }
+        return best;
     }
 
     private int findNearestEnemyForHero(int hx, int hy, int maxDist) {
@@ -1509,23 +1749,21 @@ public final class GWCanvas extends GameCanvas implements Runnable {
 
     private int computeRollDamage(int hIdx, int pctScale, boolean forceCrit, boolean[] outCrit) {
         int atk = (playMode == MODE_TUTORIAL) ? 260 : DataStore.getHeroAtk(hIdx);
-        // Nội tại Kỹ năng 2 (heroSk2Passive != 0 ở Lv.10+) cộng trực tiếp +22% Sát thương & +12% Chí mạng!
-        if (DataStore.heroLv[hIdx] >= 10 && DataStore.heroSk2Passive[hIdx] != 0) {
-            atk += (atk * 22) / 100;
-        }
         if (raidAtkBonusPct > 0) atk += (atk * raidAtkBonusPct) / 100;
         if (teamAtkT > 0) atk += (atk * 25) / 100;
         if (rollSlot >= 0 && rollSlot < 6 && sqRageT[rollSlot] > 0) atk += (atk * 40) / 100;
         if (playMode == MODE_PVP && DataStore.pvpStatueLv > 0) atk += (atk * DataStore.pvpStatueLv * 8) / 100;
+        int pvpBuff = (playMode == MODE_PVP && rollSlot >= 0 && rollSlot < 6) ? DataStore.getPvpSlotBuff(rollSlot) : -1;
+        if (pvpBuff == 0) atk += (atk * 20) / 100;
+        else if (pvpBuff == 5) atk += (atk * 15) / 100;
         if (playMode == MODE_TOWER && DataStore.activeTowerType > 0 && DataStore.heroGroup[hIdx] == DataStore.activeTowerType) {
             atk += (atk * 35) / 100;
         }
         int dmg = (int) (((long) atk * pctScale) / 100L);
         if (dmg < 1) dmg = 1;
-        int critRate = DataStore.getHeroCrit(hIdx) + raidCritBonus + (teamCritBuffT > 0 ? 25 : 0)
-            + ((DataStore.heroLv[hIdx] >= 10 && DataStore.heroSk2Passive[hIdx] != 0) ? 12 : 0);
+        int critRate = DataStore.getHeroCrit(hIdx) + raidCritBonus + (teamCritBuffT > 0 ? 25 : 0) + (pvpBuff == 1 ? 15 : 0);
         boolean crit = forceCrit || (((rng.nextInt() & 0x7FFFFFFF) % 100) < critRate);
-        int critMult = DataStore.getSquadCritDmgPct() + (teamCritBuffT > 0 ? 30 : 0);
+        int critMult = DataStore.getSquadCritDmgPct() + (teamCritBuffT > 0 ? 30 : 0) + (pvpBuff == 2 ? 35 : 0);
         if (crit) dmg = (int) (((long) dmg * critMult) / 100L);
         if (DataStore.modDmgMult > 1 && playMode != MODE_TUTORIAL) {
             long m = (long) dmg * DataStore.modDmgMult;
@@ -1537,6 +1775,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
 
     private void performHeroBasicAttack(int slot, int hIdx, int targetCode, int tx, int ty) {
         rollSlot = slot;
+        if (hIdx == 2 && healWeakest(8,slot)) return;
         int dmg = computeRollDamage(hIdx, 100, false, tmpCrit);
         if (DataStore.heroIsRanged[hIdx] != 0) {
             int pSpr = (DataStore.heroGroup[hIdx] == 2) ? ((hIdx & 1) == 0 ? 1 : 3) : 0;
@@ -1556,7 +1795,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     private void castHeroActiveSkill(int slot, int hIdx, boolean isSkill2, int targetCode, int tx, int ty) {
         int vfxId = (isSkill2 ? DataStore.heroSk2Vfx[hIdx] : DataStore.heroSk1Vfx[hIdx]) & 0xFF;
         if (vfxId >= DataStore.VFX_STRIP_COUNT) vfxId = vfxId % 12;
-        int behav = (vfxId == 12) ? 2 : vfxId; // 12 = Mưa hoa hồng: đánh như mưa tên, hình riêng
+         // 12 = Mưa hoa hồng: đánh như mưa tên, hình riêng
         int skFx = isSkill2 ? DataStore.heroSk2Fx[hIdx] : DataStore.heroSk1Fx[hIdx];
         rollSlot = slot;
         // Kích buff bản thân & đồng đội TRƯỚC khi gây sát thương (để Hút máu / Cuồng nộ / Công đội có tác dụng ngay!)
@@ -1565,7 +1804,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             || skFx == DataStore.FX_BURN || skFx == DataStore.FX_POISON || skFx == DataStore.FX_BLEED || skFx == DataStore.FX_FREEZE);
         pendingHitFx = isHitFx ? skFx : 0;
         castSlotForProj = slot;
-        castSkillBehaviour(slot, hIdx, isSkill2, skFx, targetCode, tx, ty, vfxId, behav);
+        castSkillBehaviour(slot, hIdx, isSkill2, skFx, targetCode, tx, ty, vfxId);
         pendingHitFx = 0;
         castSlotForProj = -1;
     }
@@ -1613,14 +1852,18 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 int tx = (tc == 999) ? bossX : mobX[tc];
                 int ty = (tc == 999) ? bossY : mobY[tc];
                 if (approxDist(sumX[i], sumY[i], tx, ty) > 28) {
-                    stepEntityTowards(sumX, sumY, i, tx, ty, 2);
+                    if (sumHeroIdx[i] != 38) stepEntityTowards(sumX, sumY, i, tx, ty, 2);
+                    else if (sumCd[i] <= 0) {
+                        sumCd[i] = 45;
+                        spawnProjectile(true,3,sumX[i],sumY[i]-12,tx,ty-12,sumAtk[i],false);
+                    }
                 } else if (sumCd[i] <= 0) {
                     sumCd[i] = 34;
                     int d = sumAtk[i];
                     if (DataStore.modDmgMult > 1 && playMode != MODE_TUTORIAL) {
                         d = (DataStore.modDmgMult >= 999) ? 999999 : (d * DataStore.modDmgMult);
                     }
-                    spawnVfx(sumKind[i] == 1 ? 9 : 0, tx, ty - 14, sumKind[i] == 2 ? 0x68D8FF : 0xFFE468);
+                    spawnVfx(sumKind[i] == 1 ? 10 : 0, sumX[i], sumY[i] - 14, sumKind[i] == 2 ? 0x68D8FF : 0xFFE468);
                     damageEnemyTarget(-1, tc, d, false);
                 }
             } else {
@@ -1633,7 +1876,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         if (petIdx < 0 || petIdx >= DataStore.PET_ACT_NAMES.length) return;
         int vfx = DataStore.PET_ACT_VFX[petIdx] & 0xFF;
         if (skillShoutCd <= 0) {
-            spawnFloat(leaderX, leaderY - 46, DataStore.PET_ACT_NAMES[petIdx], PixFont.COL_BLUE);
+            skillLabel = DataStore.PET_ACT_NAMES[petIdx];
             skillShoutCd = 34;
         }
         int skDmg = (petDmg * 185) / 100;
@@ -1746,8 +1989,10 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             if (sqHeroIdx[s] >= 0 && sqHp[s] > 0) {
                 int h = (sqMaxHp[s] * pct) / 100;
                 if (h < 25) h = 25;
+                int before = sqHp[s];
                 sqHp[s] += h;
                 if (sqHp[s] > sqMaxHp[s]) sqHp[s] = sqMaxHp[s];
+                if (playMode == MODE_PVP && rollSlot >= 0 && rollSlot < 6) pvpHeroHeal[rollSlot] += (sqHp[s] - before);
             }
         }
     }
@@ -1756,27 +2001,27 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         switch (fx) {
             case DataStore.FX_TAUNT:
                 sqTauntT[slot] = 240;
-                spawnFloat(sqX[slot], sqY[slot] - 54, "KHIÊU KHÍCH", PixFont.COL_RED);
+                if (!DataStore.modNoCooldown) spawnFloat(sqX[slot], sqY[slot] - 54, "KHIÊU KHÍCH", PixFont.COL_RED);
                 break;
             case DataStore.FX_TEAM_DEF:
                 teamDefT = 360;
-                spawnFloat(leaderX, leaderY - 54, "GIÁP +30%", PixFont.COL_BLUE);
+                if (!DataStore.modNoCooldown) spawnFloat(leaderX, leaderY - 54, "GIÁP +30%", PixFont.COL_BLUE);
                 break;
             case DataStore.FX_TEAM_ATK:
                 teamAtkT = 360;
-                spawnFloat(leaderX, leaderY - 54, "CÔNG +25%", PixFont.COL_GOLD);
+                if (!DataStore.modNoCooldown) spawnFloat(leaderX, leaderY - 54, "CÔNG +25%", PixFont.COL_GOLD);
                 break;
             case DataStore.FX_TEAM_HOT:
                 teamHotT = 300;
-                spawnFloat(leaderX, leaderY - 54, "HỒI MÁU", PixFont.COL_GREEN);
+                if (!DataStore.modNoCooldown) spawnFloat(leaderX, leaderY - 54, "HỒI MÁU", PixFont.COL_GREEN);
                 break;
             case DataStore.FX_LIFESTEAL:
                 sqLifeT[slot] = 360;
-                spawnFloat(sqX[slot], sqY[slot] - 54, "HÚT MÁU", PixFont.COL_RED);
+                if (!DataStore.modNoCooldown) spawnFloat(sqX[slot], sqY[slot] - 54, "HÚT MÁU", PixFont.COL_RED);
                 break;
             case DataStore.FX_RAGE:
                 sqRageT[slot] = 360;
-                spawnFloat(sqX[slot], sqY[slot] - 54, "CUỒNG NỘ", PixFont.COL_GOLD);
+                if (!DataStore.modNoCooldown) spawnFloat(sqX[slot], sqY[slot] - 54, "CUỒNG NỘ", PixFont.COL_GOLD);
                 break;
             case DataStore.FX_SHIELD:
                 grantTeamShield(30);
@@ -1785,14 +2030,17 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             case DataStore.FX_CLEANSE:
                 teamCleanseT = 240;
                 healLivingSquadPct(18);
-                spawnFloat(leaderX, leaderY - 54, "THANH TẨY", PixFont.COL_GREEN);
+                if (!DataStore.modNoCooldown) spawnFloat(leaderX, leaderY - 54, "THANH TẨY", PixFont.COL_GREEN);
                 break;
             case DataStore.FX_SUMMON: {
                 int sAtk = (DataStore.getHeroAtk(hIdx) * 75) / 100;
                 byte k = (hIdx == 48) ? (byte) 1 : ((hIdx == 35) ? (byte) 3 : (byte) 0);
                 spawnSummonUnit(k, hIdx, sqX[slot] + 18, sqY[slot], sAtk, 420);
-                if (hIdx == 48) spawnSummonUnit((byte) 1, hIdx, sqX[slot] - 18, sqY[slot] + 8, sAtk, 420);
-                spawnFloat(sqX[slot], sqY[slot] - 54, "TRIỆU HỒI", PixFont.COL_PURPLE);
+                if (hIdx == 48) {
+                    spawnSummonUnit((byte) 1,hIdx,sqX[slot]-18,sqY[slot]+8,sAtk,420);
+                    spawnSummonUnit((byte) 1,hIdx,sqX[slot],sqY[slot]-22,sAtk,420);
+                }
+                if (!DataStore.modNoCooldown) spawnFloat(sqX[slot], sqY[slot] - 54, "TRIỆU HỒI", PixFont.COL_PURPLE);
                 break;
             }
             case DataStore.FX_REVIVE: {
@@ -1827,8 +2075,11 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 bossHitFlash = 2;
                 if (playMode == MODE_WORLDBOSS) {
                     raidTotalDmg += d;
-                    if (raidTotalDmg > DataStore.bestWorldBossDmg) {
-                        DataStore.bestWorldBossDmg = raidTotalDmg > DataStore.MAX_RESOURCE ? DataStore.MAX_RESOURCE : (int) raidTotalDmg;
+                    int rec = raidTotalDmg > DataStore.MAX_RESOURCE ? DataStore.MAX_RESOURCE : (int) raidTotalDmg;
+                    if ((DataStore.activeWorldBoss & 1) == 0) {
+                        if (rec > DataStore.bestWorldBossDmg) DataStore.bestWorldBossDmg = rec;
+                    } else {
+                        if (rec > DataStore.bestWorldBoss2Dmg) DataStore.bestWorldBoss2Dmg = rec;
                     }
                 }
                 int dc = (bossDotKind == 1) ? PixFont.COL_GOLD : ((bossDotKind == 2) ? PixFont.COL_GREEN : PixFont.COL_RED);
@@ -1844,8 +2095,10 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                     if (sqHeroIdx[s] >= 0 && sqHp[s] > 0) {
                         int heal = sqMaxHp[s] / 25; // 4% máu tối đa mỗi 0.5 giây, ~40% trong 5 giây
                         if (heal < 1) heal = 1;
+                        int before = sqHp[s];
                         sqHp[s] += heal;
                         if (sqHp[s] > sqMaxHp[s]) sqHp[s] = sqMaxHp[s];
+                        if (playMode == MODE_PVP) pvpHeroHeal[s] += (sqHp[s] - before);
                     }
                 }
             }
@@ -1910,106 +2163,251 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         return dmg;
     }
 
-    private void castSkillBehaviour(int slot, int hIdx, boolean isSkill2, int skFx, int targetCode, int tx, int ty, int vfxId, int behav) {
-        int skBonus = DataStore.getHeroSkillPowerBonusPct(hIdx) + (isSkill2 ? 25 : 0);
+    // Mỗi tướng giữ hai dải riêng. Chỉ nạp hình cho đội đang chơi.
+    private final Image[] spells = new Image[6];
+    private final int[] spellOwner = {-1,-1,-1,-1,-1,-1};
+    private final int[] waveCount = new int[6], waveTimer = new int[6], waveSkill = new int[6];
+    private final int[] wavePower = new int[6], waveX = new int[6], waveY = new int[6];
+    private final int[] waveTarget = new int[6], waveFx = new int[6];
+    private final int[] streak = new int[6];
+    private int skillRequested, skillShown, lostVfx;
+    private final int[] sig = new int[MAX_VFX], startX = new int[MAX_VFX], startY = new int[MAX_VFX];
+    private final Image[] sigSheet = new Image[MAX_VFX];
 
-        // Hiển thị tên chiêu thức ngắn gọn nổi bật cho Đội trưởng hoặc Chiêu 2 (có điều tiết chống đè chữ 60 FPS)!
-        if ((slot == 0 || isSkill2) && skillShoutCd <= 0) {
-            String skNm = isSkill2 ? DataStore.heroSkill2Name[hIdx] : DataStore.heroSkill1Name[hIdx];
-            int sCol = (DataStore.heroLv[hIdx] > 70) ? PixFont.COL_VIP : (isSkill2 ? PixFont.COL_PURPLE : PixFont.COL_GOLD);
-            spawnFloat(sqX[slot], sqY[slot] - 44, skNm, sCol);
-            skillShoutCd = 38;
+    private void prepareSpells(int slot, int h) {
+        if (spellOwner[slot] == h) return;
+        spells[slot] = null;
+        spellOwner[slot] = -1;
+        if (h < 0) return;
+        try {
+            spells[slot] = Image.createImage("/land/s" + h + ".png");
+            spellOwner[slot] = h;
+        } catch (java.io.IOException ex) { ex.printStackTrace(); }
+    }
+
+    private void signatureFx(int id, int slot, int x, int y) {
+        skillRequested++;
+        prepareSpells(slot,id >> 1);
+        int at = -1;
+        for (int i = 0; i < MAX_VFX; i++) {
+            if (vfxLife[i] <= 0) { at = i; break; }
         }
+        if (at < 0) { lostVfx++; return; }
+        int h = id >> 1;
+        int life = (id & 1) == 1 ? 28 : 22;
+        sig[at] = id + 1;
+        sigSheet[at] = spells[slot];
+        if (sigSheet[at] != null) skillShown++;
+        vfxLife[at] = vfxMaxLife[at] = life;
+        // Từng đòn chạm một hướng khác trên thân trùm, vẫn nối với chính người ra chiêu.
+        if (target[slot] == 999 && bossAlive && approxDist(x,y+17,bossX,bossY) <= 18) {
+            x = bossX + RING_X[slot]*29/100;
+            y = bossY - 30 + RING_Y[slot]*35/100;
+        }
+        vfxX[at] = x;
+        vfxY[at] = y;
+        startX[at] = sqX[slot];
+        startY[at] = sqY[slot] - 17;
+        vfxStripId[at] = (id & 1) == 0 ? DataStore.heroSk1Vfx[h] : DataStore.heroSk2Vfx[h];
+    }
 
-        switch (behav) {
-            case 0: // Thánh Kiếm Hoàng Kim
-            case 1: // Toàn Phong Đại Thánh / Kiếm Bão
-            case 9: { // Địa Chấn Búa Thần
-                int cx = (vfxId == 1) ? sqX[slot] : tx;
-                int cy = (vfxId == 1) ? sqY[slot] : ty;
-                spawnVfx(vfxId, cx, cy - 16, 0xFFD848);
-                int sfx = (vfxId == 1) ? GuardianWarMIDlet.SFX_SK_WIND
-                    : ((vfxId == 9) ? GuardianWarMIDlet.SFX_SK_EARTH : GuardianWarMIDlet.SFX_SK_SWORD);
-                midlet.playSfx(sfx);
-                if (slot == 0) triggerScreenShake(4);
-                int dmg = computeRollDamage(hIdx, 240 + skBonus, false, tmpCrit);
-                damageEnemiesInRadius(slot, cx, cy, 62, dmg, tmpCrit[0]);
-                break;
-            }
-            case 2: { // Mưa Tên / Mưa Hoa Hồng
-                spawnVfx(vfxId, tx, ty - 16, 0xFF6898);
-                midlet.playSfx(GuardianWarMIDlet.SFX_SK_ARROW);
-                int dmg = computeRollDamage(hIdx, 190 + skBonus, false, tmpCrit);
-                for (int k = -1; k <= 1; k++) {
-                    spawnProjectile(true, 2, sqX[slot], sqY[slot] - 15, tx + k * 20, ty - 12 + k * 10, dmg, tmpCrit[0]);
-                }
-                break;
-            }
-            case 3: { // Thiên Thạch Liệt Hỏa
-                spawnVfx(3, tx, ty - 18, 0xFF5420);
-                midlet.playSfx(GuardianWarMIDlet.SFX_SK_FIRE);
-                if (slot == 0) triggerScreenShake(6);
-                int dmg = computeRollDamage(hIdx, 285 + skBonus, false, tmpCrit);
-                damageEnemiesInRadius(slot, tx, ty, 60, dmg, tmpCrit[0]);
-                break;
-            }
-            case 4: // Cột Sáng Nữ Thần Chữa Lành
-            case 10: { // Hào Quang Hộ Thể & Công Kích (chỉ tướng có FX_REVIVE mới hồi sinh người gục!)
-                int lim = (playMode == MODE_TUTORIAL) ? 4 : DataStore.maxSquadSlots();
-                for (int i = 0; i < lim; i++) {
-                    if (sqHeroIdx[i] < 0 || sqHp[i] <= 0) continue;
-                    int heal = (sqMaxHp[i] * (vfxId == 4 ? (34 + skBonus / 4) : 16)) / 100;
-                    if (heal < 45) heal = 45;
-                    sqHp[i] += heal;
-                    if (sqHp[i] > sqMaxHp[i]) sqHp[i] = sqMaxHp[i];
-                }
-                spawnVfx(vfxId, leaderX, leaderY - 14, 0x58FF98);
-                midlet.playSfx(GuardianWarMIDlet.SFX_SK_HEAL);
-                if (vfxId == 10) {
-                    int dmg = computeRollDamage(hIdx, 200 + skBonus, false, tmpCrit);
-                    damageEnemiesInRadius(slot, sqX[slot], sqY[slot], 60, dmg, tmpCrit[0]);
-                }
-                break;
-            }
-            case 5: // Lôi Điện Cửu Thiên Giáng Sét
-            case 6: { // Băng Tinh Hàn Độc
-                midlet.playSfx(vfxId == 6 ? GuardianWarMIDlet.SFX_SK_ICE : GuardianWarMIDlet.SFX_SK_THUNDER);
-                int dmg = computeRollDamage(hIdx, 225 + skBonus, false, tmpCrit);
-                int hits = 0;
-                int col = (vfxId == 5) ? 0x68D8FF : 0x98F0FF;
-                if (bossAlive && approxDist(sqX[slot], sqY[slot], bossX, bossY) <= 145) {
-                    spawnVfx(vfxId, bossX, bossY - 20, col);
-                    damageEnemyTarget(slot, 999, dmg, tmpCrit[0]);
-                    hits++;
-                }
-                for (int i = 0; i < MAX_MOBS && hits < 4; i++) {
-                    if (mobAlive[i] && approxDist(sqX[slot], sqY[slot], mobX[i], mobY[i]) <= 145) {
-                        spawnVfx(vfxId, mobX[i], mobY[i] - 14, col);
-                        damageEnemyTarget(slot, i, dmg, tmpCrit[0]);
-                        hits++;
-                    }
-                }
-                break;
-            }
-            case 7: // Ám Ảnh Tử Thần Trảm (100% Chí mạng!)
-            case 11: { // Xúc Tu Vực Thẳm
-                spawnVfx(vfxId, tx, ty - 16, 0xE058FF);
-                midlet.playSfx(GuardianWarMIDlet.SFX_SK_DARK);
-                int dmg = computeRollDamage(hIdx, 315 + skBonus, true, tmpCrit);
-                damageEnemyTarget(slot, targetCode, dmg, true);
-                break;
-            }
-            case 8:
-            default: { // Kame / Quang Năng Pháo / Long Tức
-                spawnVfx(8, tx, ty - 18, 0x48C8FF);
-                midlet.playSfx(GuardianWarMIDlet.SFX_SK_LASER);
-                if (slot == 0) triggerScreenShake(5);
-                int dmg = computeRollDamage(hIdx, 275 + skBonus, false, tmpCrit);
-                damageEnemiesInRadius(slot, tx, ty, 58, dmg, tmpCrit[0]);
-                break;
-            }
+    private void drawSpell(Graphics g,int i,int cx,int cy) {
+        int age = vfxMaxLife[i] - vfxLife[i], f = age * 8 / vfxMaxLife[i];
+        int id = sig[i]-1;
+        int sx = startX[i]-cx, sy = startY[i]-cy;
+        int x = vfxX[i]-cx, y = vfxY[i]-cy;
+        int dx = x-sx, dy = y-sy;
+        if (f < 3 && dx*dx+dy*dy > 900) {
+            int px = sx + dx*(f+1)/3, py = sy + dy*(f+1)/3;
+            int hue = DataStore.heroGroup[id>>1] == 1 ? 0xFFBE47 : DataStore.heroGroup[id>>1] == 2 ? 0x85DEFF : 0x93FF95;
+            g.setColor(hue);
+            g.drawLine(sx,sy+1,px,py+1);
+            g.setColor(0xFFFFEA);
+            g.drawLine(sx,sy,px,py);
+            x = px; y = py;
+        }
+        if (x < -27 || x > 347 || y < -9 || y > 250) return;
+        if (sigSheet[i] != null) {
+            g.drawRegion(sigSheet[i], f*52,(id & 1)*52,52,52,dx<0 ? Sprite.TRANS_MIRROR : Sprite.TRANS_NONE,
+                    x-26,y-26,Graphics.TOP | Graphics.LEFT);
+        } else {
+            Image fallback = DataStore.getVfxStrip(vfxStripId[i]);
+            if (fallback != null) g.drawRegion(fallback,(f*6/8)*52,0,52,52,0,x-26,y-26,Graphics.TOP | Graphics.LEFT);
         }
     }
+
+    private boolean healWeakest(int pct,int slot) {
+        int low = 100, who = -1;
+        for (int s=0;s<6;s++) {
+            if (sqHp[s] <= 0 || sqMaxHp[s] <= 0 || sqHeroIdx[s] < 0) continue;
+            int ratio = (int)((long)sqHp[s]*100 / sqMaxHp[s]);
+            if (ratio < low) { low = ratio; who = s; }
+        }
+        if (who < 0) return false;
+        int before = sqHp[who];
+        int hp = sqHp[who] + sqMaxHp[who]*pct/100;
+        sqHp[who] = hp > sqMaxHp[who] ? sqMaxHp[who] : hp;
+        if (playMode == MODE_PVP && slot >= 0 && slot < 6) pvpHeroHeal[slot] += (sqHp[who] - before);
+        spawnVfx(4,sqX[who],sqY[who]-12,0x63FF9A);
+        return true;
+    }
+
+    private void encourage(int slot,int friends) {
+        teamHasteTicks = 300;
+        int used = 1 << slot;
+        haste[slot] = 300;
+        while (friends-- > 0) {
+            int near = -1, dist = 9999;
+            for (int s=0;s<6;s++) {
+                if ((used & (1 << s)) != 0 || sqHp[s] <= 0 || sqHeroIdx[s] < 0) continue;
+                int d = approxDist(sqX[s],sqY[s],sqX[slot],sqY[slot]);
+                if (d < dist) { near = s; dist = d; }
+            }
+            if (near < 0) break;
+            used |= 1 << near;
+            haste[near] = 300;
+            spawnVfx(10,sqX[near],sqY[near]-22,0xFFDA56);
+        }
+    }
+
+    private void burst(int s,int id,int targetCode,int x,int y,int power,int repeats,int status) {
+        waveX[s] = x;
+        waveY[s] = y;
+        wavePower[s] = power;
+        waveCount[s] = repeats;
+        waveSkill[s] = id;
+        waveTarget[s] = targetCode;
+        waveFx[s] = status;
+        waveTimer[s] = id == 90 ? 2 : 8;
+    }
+
+    private void updateWaves() {
+        for (int s=0;s<6;s++) {
+            if (waveCount[s] <= 0 || --waveTimer[s] > 0) continue;
+            int id = waveSkill[s], code = waveTarget[s], x = waveX[s], y = waveY[s];
+            waveTimer[s] = id == 90 ? 2 : 8;
+            waveCount[s]--;
+            if (id == 90 || id == 20 || id == 30 || id == 66 || id == 54 || id == 84) {
+                if (!aliveTarget(code) || id == 90) code = findNearestEnemyForHero(x,y,160);
+                if (code < 0) continue;
+                x = targetX(code); y = targetY(code);
+            }
+            int offset = waveCount[s] % 2 == 0 ? -10 : 10;
+            signatureFx(id,s,x + offset,y-16);
+            pendingHitFx = waveFx[s];
+            damageEnemiesInRadius(s,x,y, id == 29 || id == 81 || id == 87 ? 70 : 42,wavePower[s],false);
+            pendingHitFx = 0;
+        }
+    }
+
+    private void strikeLine(int slot,int tx,int ty,int dmg,boolean crit,int halfWidth) {
+        int x=sqX[slot], y=sqY[slot], dx=tx-x, dy=ty-y;
+        int len=approxDist(x,y,tx,ty);
+        if (len < 2) { damageEnemiesInRadius(slot,tx,ty,halfWidth,dmg,crit); return; }
+        for (int i=0;i<=MAX_MOBS;i++) {
+            int code=i==MAX_MOBS ? 999 : i;
+            if (!aliveTarget(code)) continue;
+            int a=targetX(code)-x,b=targetY(code)-y;
+            int cross=a*dy-b*dx;
+            if (a*dx+b*dy < 0 || cross > halfWidth*len || cross < -halfWidth*len ||
+                    approxDist(x,y,x+a,y+b)>176) continue;
+            damageEnemyTarget(slot,code,dmg,crit);
+        }
+    }
+
+    private void forkHits(int slot,int id,int first,int n,int dmg,boolean crit) {
+        int hit=0, x=sqX[slot],y=sqY[slot];
+        for (int j=0;j<n;j++) {
+            int best=-1,dist=183;
+            for (int i=0;i<=MAX_MOBS;i++) {
+                if ((hit & (1<<i))!=0) continue;
+                int code=i==MAX_MOBS?999:i;
+                if (!aliveTarget(code)) continue;
+                int d=approxDist(x,y,targetX(code),targetY(code));
+                if (code==first) d=0;
+                if (d < dist) {best=i;dist=d;}
+            }
+            if (best < 0) return;
+            hit |= 1<<best;
+            int code=best==MAX_MOBS?999:best;
+            if (j>0) signatureFx(id,slot,targetX(code),targetY(code)-16);
+            damageEnemyTarget(slot,code,dmg,crit);
+        }
+    }
+
+    private void castSkillBehaviour(int slot,int hIdx,boolean isSkill2,int skFx,int targetCode,int tx,int ty,int vfxId) {
+        int id = hIdx*2 + (isSkill2 ? 1 : 0);
+        int x = sqX[slot], y = sqY[slot];
+        int scale = (isSkill2 ? 285 : 225) + DataStore.getHeroSkillPowerBonusPct(hIdx);
+        int dmg = computeRollDamage(hIdx,scale,id == 31 || id == 104,tmpCrit);
+        boolean crit = tmpCrit[0];
+        int sfx = SKILL_AUDIO[vfxId];
+        midlet.playSfx(sfx);
+        if (skillShoutCd <= 0) {
+            skillLabel = isSkill2 ? DataStore.heroSkill2Name[hIdx] : DataStore.heroSkill1Name[hIdx];
+            skillShoutCd = 39;
+        }
+        boolean self = skFx == DataStore.FX_TEAM_ATK || skFx == DataStore.FX_TEAM_HOT ||
+            skFx == DataStore.FX_REVIVE || skFx == DataStore.FX_TEAM_DEF || id == 47 || id == 35 ||
+            id == 77 || id == 96 || id == 109 || id == 15 || id == 10;
+        signatureFx(id,slot,self ? x : tx,(self ? y : ty)-17);
+        if (id == 1 || id == 33 || id == 89 || id == 99) { encourage(slot,id==99?2:3); return; }
+        switch (id) {
+            case 2: case 6: return; // Gỗ và khoáng kích hoạt khi thu thập.
+            case 4: case 10: healWeakest(32,slot); return;
+            case 5: case 32: case 43: healLivingSquadPct(19); return;
+            case 15: teamCritBuffT=300; return;
+            case 22: healWeakest(23,slot); break;
+            case 23: case 47: case 75: case 77: case 96: case 109: return;
+            case 25: sqTauntT[slot]=210; break;
+            case 35: grantTeamShield(14); return;
+            case 42: healWeakest(35,slot); return;
+            case 45: healLivingSquadPct(12); break;
+            case 8: case 36: forkHits(slot,id,targetCode,2,dmg,crit);return;
+            case 38: case 60: case 69: forkHits(slot,id,targetCode,3,dmg,crit);return;
+            case 94: forkHits(slot,id,targetCode,5,dmg,crit);return;
+            case 16: case 40: case 79: case 82:
+                strikeLine(slot,tx,ty,dmg,crit,56);return;
+            case 18: case 28: case 46: case 48: case 68: case 74: case 100: case 104:
+                strikeLine(slot,tx,ty,dmg,crit,22);return;
+            case 20: case 30: case 50: case 54: case 66: case 84: case 90: {
+                int n=id==90?10:id==30?4:id==84?2:3;
+                dmg=dmg*2/n;
+                burst(slot,id,targetCode,tx,ty,dmg,n-1,skFx);
+                break;
+            }
+            case 29: case 59: case 81: case 87:
+                burst(slot,id,targetCode,tx,ty,dmg/2,2,DataStore.FX_FREEZE);
+                dmg/=2;
+                break;
+            case 72: case 73:
+                burst(slot,id,targetCode,x,y,dmg/2,1,skFx);
+                strikeLine(slot,tx,ty,dmg,crit,30);return;
+            case 78: case 95: case 101:
+                burst(slot,id,targetCode,tx,ty,dmg,1,skFx);return;
+            case 97: pendingHitFx=DataStore.FX_STUN; break;
+            case 98: burst(slot,id,targetCode,tx,ty,dmg/2,1,skFx);break;
+            case 102:
+                pendingHitFx=DataStore.FX_POISON;
+                damageEnemiesInRadius(slot,tx,ty,58,dmg/4,false);
+                pendingHitFx=DataStore.FX_STUN;break;
+            case 105:
+                if (++streak[slot] >= 3) { streak[slot]=0;dmg*=2; }
+                break;
+            case 108: grantTeamShield(20);break;
+            case 0: case 3: case 12: case 31: case 34: case 86:
+                damageEnemyTarget(slot,targetCode,dmg,crit);return;
+        }
+        int rad = isSkill2 ? 73 : 51;
+        if (id==13 || id==19 || id==41 || id==67 || id==85 || id==92 || id==111) {
+            tx=x;ty=y;rad=104;
+        }
+        damageEnemiesInRadius(slot,tx,ty,rad,dmg,crit);
+    }
+
+    private static final int[] SKILL_AUDIO = {9,20,10,11,19,12,16,17,13,18,19,17,17};
+    private String skillLabel;
+
 
     private void damageEnemiesInRadius(int attackerSlot, int cx, int cy, int rad, int dmg, boolean crit) {
         if (bossAlive && approxDist(cx, cy, bossX, bossY) <= rad + 18) damageEnemyTarget(attackerSlot, 999, dmg, crit);
@@ -2019,28 +2417,39 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     }
 
     private void damageEnemyTarget(int attackerSlot, int code, int dmg, boolean crit) {
-        if (code == 999 ? bossAlive : (code >= 0 && code < MAX_MOBS && mobAlive[code])) {
-            dmg = applyHitFx(code, dmg);
-        }
+        if (!aliveTarget(code)) return;
+        if (playMode == MODE_WORLD && DataStore.currentZone > 0 &&
+                DataStore.zoneInnerFogCleared[DataStore.currentZone] == 0 && targetX(code) > 523) return;
+        dmg = applyHitFx(code, dmg);
         // Hút máu từ Cuồng sát / Bầy quỷ dơi (30% sát thương, tối đa 15% máu mỗi đòn)
         if (attackerSlot >= 0 && attackerSlot < 6 && sqLifeT[attackerSlot] > 0 && sqHp[attackerSlot] > 0) {
             long lh = ((long) dmg * 3) / 10;
             int cap = sqMaxHp[attackerSlot] * 15 / 100;
             int heal = (int) (lh > cap ? cap : lh);
+            int before = sqHp[attackerSlot];
             sqHp[attackerSlot] += heal;
             if (sqHp[attackerSlot] > sqMaxHp[attackerSlot]) sqHp[attackerSlot] = sqMaxHp[attackerSlot];
+            if (playMode == MODE_PVP) pvpHeroHeal[attackerSlot] += (sqHp[attackerSlot] - before);
         }
-        // Hút máu từ dòng phụ Trang bị & Nội tại Pet Shadowwing (%Hút máu)!
+        // Hút máu từ dòng phụ Trang bị, Nội tại Pet & Ô Buff Hút máu PvP (+10%)!
         int lsPct = DataStore.getSquadLifestealPct();
+        if (playMode == MODE_PVP && attackerSlot >= 0 && attackerSlot < 6 && DataStore.getPvpSlotBuff(attackerSlot) == 3) {
+            lsPct += 10;
+        }
         if (lsPct > 0 && attackerSlot >= 0 && attackerSlot < 6 && sqHp[attackerSlot] > 0) {
             long lh = ((long) dmg * lsPct) / 200L;
             int heal = lh > sqMaxHp[attackerSlot] ? sqMaxHp[attackerSlot] : (int) lh;
             if (heal > 0) {
+                int before = sqHp[attackerSlot];
                 sqHp[attackerSlot] += heal;
                 if (sqHp[attackerSlot] > sqMaxHp[attackerSlot]) sqHp[attackerSlot] = sqMaxHp[attackerSlot];
+                if (playMode == MODE_PVP) pvpHeroHeal[attackerSlot] += (sqHp[attackerSlot] - before);
             }
         }
-        if (playMode == MODE_PVP) pvpMatchDmg += dmg;
+        if (playMode == MODE_PVP) {
+            pvpMatchDmg += dmg;
+            if (attackerSlot >= 0 && attackerSlot < 6) pvpHeroDmg[attackerSlot] += dmg;
+        }
 
         if (code == 999) {
             if (!bossAlive) return;
@@ -2052,14 +2461,19 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             bossHitFlash = 4;
             if (playMode == MODE_WORLDBOSS) {
                 raidTotalDmg += dmg;
-                if (raidTotalDmg > DataStore.bestWorldBossDmg) {
-                    DataStore.bestWorldBossDmg = raidTotalDmg > DataStore.MAX_RESOURCE ? DataStore.MAX_RESOURCE : (int) raidTotalDmg;
+                int rec = raidTotalDmg > DataStore.MAX_RESOURCE ? DataStore.MAX_RESOURCE : (int) raidTotalDmg;
+                if ((DataStore.activeWorldBoss & 1) == 0) {
+                    if (rec > DataStore.bestWorldBossDmg) DataStore.bestWorldBossDmg = rec;
+                } else {
+                    if (rec > DataStore.bestWorldBoss2Dmg) DataStore.bestWorldBoss2Dmg = rec;
                 }
             }
             if (playMode == MODE_GOLDEN) {
                 spawnDrop(0, 160 + DataStore.playerLv * 28, bossX + ((rng.nextInt() & 31) - 16), bossY + ((rng.nextInt() & 15) - 8));
             }
-            spawnFloat(bossX, bossY - 52, (crit ? "★" : "") + PixFont.fmtNum(dmg), crit ? PixFont.COL_GOLD : PixFont.COL_WHITE);
+            bossTextDamage = DataStore.clampAdd(bossTextDamage,dmg);
+            bossTextCrit |= crit;
+            if (bossTextTicks == 0) bossTextTicks = 10;
             if (bossHp <= 0) onBossDefeated();
         } else if (code >= 0 && code < MAX_MOBS && mobAlive[code]) {
             mobHp[code] -= dmg;
@@ -2071,7 +2485,14 @@ public final class GWCanvas extends GameCanvas implements Runnable {
 
     private void onMobDefeated(int idx) {
         mobAlive[idx] = false;
-        mobRespawn[idx] = (playMode == MODE_WORLD) ? 540 : 0;
+        mobHp[idx] = mobDotT[idx] = mobStunT[idx] = mobDotDmg[idx] = 0;
+        mobDotKind[idx] = 0;
+        mobRespawn[idx] = (playMode == MODE_WORLD) ? (elite[idx] ? 1620 : 540) : 0;
+        if (playMode == MODE_WORLD) {
+            int z = DataStore.currentZone;
+            if (DataStore.zoneKills[z] < 100) DataStore.zoneKills[z]++;
+            if (elite[idx]) DataStore.zoneElites[z] |= (byte)(idx < 12 ? 1 : 2);
+        }
         spawnVfx(0, mobX[idx], mobY[idx] - 12, 0xFFFFFF);
 
         if (playMode == MODE_TUTORIAL) {
@@ -2087,7 +2508,8 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         comboTimer = 240;
         int comboBonusPct = (comboCount >= 3) ? (comboCount * 2 > 50 ? 50 : comboCount * 2) : 0;
 
-        int baseExp = 14 + (DataStore.zoneRecLv[DataStore.currentZone] & 0xFF) * 3;
+        int baseExp = 14 + mobLevel[idx] * 3;
+        if (elite[idx]) baseExp = baseExp * 5 / 2;
         boolean lvUp = DataStore.addPlayerExp((baseExp * (100 + comboBonusPct)) / 100);
         if (lvUp) {
             midlet.playSfx(GuardianWarMIDlet.SFX_LEVEL_UP);
@@ -2097,9 +2519,10 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         advanceQuest(QTYPE_KILL, 1);
 
         if (playMode != MODE_PVP) {
-            int wBonus = 100 + (DataStore.worldDifficultyLv - 1) * 25 + comboBonusPct;
+            int wBonus = 100 + (playMode == MODE_WORLD ? (DataStore.worldDifficultyLv - 1) * 25 : 0) + comboBonusPct;
             int mult = (DataStore.getResourceDropMultPct() * wBonus) / 100;
-            int lv = (playMode == MODE_WORLD) ? (DataStore.zoneRecLv[DataStore.currentZone] & 0xFF) : (DataStore.getActiveTowerFloor() * 2 + 4);
+            int lv = mobLevel[idx];
+            if (elite[idx]) mult *= 2;
             int goldDrop = ((15 + lv * 5) * mult) / 100;
             int luckyG = DataStore.getPetPassiveDropChancePct(DataStore.PPAS_GOLD);
             if (luckyG > 0) goldDrop += (goldDrop * luckyG) / 100;
@@ -2109,7 +2532,11 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             spawnDrop(0, goldDrop, mobX[idx] - 6, mobY[idx]);
             spawnDrop(2, meatDrop, mobX[idx] + 6, mobY[idx]);
             int rRoll = (rng.nextInt() & 0x7FFFFFFF) % 100;
-            if (rRoll < 18) {
+            if (elite[idx]) {
+                int chance = DataStore.zoneWorld[DataStore.currentZone] == 1 ? 40 : 60;
+                if (rRoll < chance) spawnDrop(rRoll < 4 ? 104 : rRoll < 15 ? 103 : 102, 1, mobX[idx], mobY[idx]-6);
+                else spawnDrop(11, 1 + lv / 15, mobX[idx], mobY[idx]-6);
+            } else if (rRoll < 18) {
                 // 18% Rơi Rương Trang Bị thật xuống đất!
                 int eqRar = (rRoll < 2) ? 3 : ((rRoll < 6) ? 2 : ((rRoll < 12) ? 1 : 0));
                 spawnDrop(100 + eqRar, 1, mobX[idx], mobY[idx] - 6);
@@ -2119,7 +2546,23 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         }
     }
 
+    private void flushBossText() {
+        if (bossTextDamage > 0) {
+            spawnFloat(bossX, bossY - 62, (bossTextCrit ? "★" : "") + PixFont.fmtNum(bossTextDamage),
+                    bossTextCrit ? PixFont.COL_GOLD : PixFont.COL_WHITE);
+        }
+        bossTextDamage = bossTextTicks = 0;
+        bossTextCrit = false;
+    }
+
     private void onBossDefeated() {
+        if (playMode == MODE_WORLDBOSS) {
+            // Một trận chỉ trao một phần thưởng khi kết thúc. Giữ trùm tại chỗ.
+            bossHp = bossMaxHp;
+            bossHitFlash = 4;
+            return;
+        }
+        flushBossText();
         bossAlive = false;
         bossHp = 0;
         spawnVfx(3,  bossX, bossY - 22, 0xFFE048);
@@ -2146,6 +2589,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             bossRespawn = 1200;
             boolean firstClear = (DataStore.zoneBossCleared[z] == 0);
             DataStore.zoneBossCleared[z] = 1;
+            checkQuestAutoCompletion();
             int lv = DataStore.zoneRecLv[z] & 0xFF;
             int mult = DataStore.getResourceDropMultPct();
             spawnDrop(0, ((260 + lv * 70) * mult) / 100, bossX - 16, bossY);
@@ -2155,14 +2599,6 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             DataStore.enhStones = DataStore.clampAdd(DataStore.enhStones, 4 + lv / 6);
             if (lv >= 16) spawnDrop(11, 6 + lv / 4, bossX + 10, bossY + 10);
             showToast("Đã diệt " + DataStore.bossName[bossIdx] + "!", PixFont.COL_GOLD);
-        } else if (playMode == MODE_WORLDBOSS) {
-            DataStore.gems = DataStore.clampAdd(DataStore.gems, 300);
-            DataStore.gold = DataStore.clampAdd(DataStore.gold, 5000);
-            DataStore.bossBadges = DataStore.clampAdd(DataStore.bossBadges, 12);
-            DataStore.awakenStones = DataStore.clampAdd(DataStore.awakenStones, 15);
-            spawnBoss(bossIdx, 540, 185, 65, "Ma Vương Lucifer");
-            bossMaxHp = 1200000;
-            bossHp = bossMaxHp;
         }
     }
 
@@ -2197,7 +2633,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         if (DataStore.isTownZone(z)) {
             for (int b = 0; b < bldgCount; b++) {
                 int rmSlot = bldgRoadmapSlot[b];
-                if (rmSlot >= 4 && rmSlot < 8 && DataStore.townBldgBuilt[rmSlot] == 0) {
+                if (rmSlot >= 4 && rmSlot < 8 && (rmSlot == 4 || DataStore.townBldgBuilt[4] != 0) && DataStore.townBldgBuilt[rmSlot] == 0) {
                     if (approxDist(leaderX, leaderY, bldgX[b], bldgY[b]) <= 58) {
                         int req = DataStore.TOWN_BLDG_WOOD_REQ[rmSlot];
                         int need = req - DataStore.townBldgWoodFed[rmSlot];
@@ -2228,25 +2664,28 @@ public final class GWCanvas extends GameCanvas implements Runnable {
 
         // 2. Xóa Sương mù Cầu sông giữa vùng
         if (!DataStore.isTownZone(z) && DataStore.zoneInnerFogCleared[z] == 0) {
-            if (approxDist(leaderX, leaderY, 545, 270) <= 58) {
+            if (approxDist(leaderX, leaderY, 530, bridgeY) <= 58) {
                 int req = getInnerFogBridgeWoodReq(z);
                 int need = req - DataStore.zoneInnerWoodFed[z];
                 if (need > 0 && DataStore.wood > 0 && (tickCount % 6 == 0)) {
-                    int step = (need > 4 && DataStore.wood >= 4) ? 4 : 1;
+                    int step = 4 + req / 12;
+                    if (step > need) step = need;
+                    if (step > DataStore.wood) step = DataStore.wood;
                     DataStore.wood -= step;
                     DataStore.zoneInnerWoodFed[z] += (short) step;
                     need -= step;
-                    spawnVfx(10, 565, 265, 0xC868FF);
+                    spawnVfx(10, 558, bridgeY - 5, 0xC868FF);
                 }
                 if (need <= 0) {
                     DataStore.zoneInnerFogCleared[z] = 1;
-                    spawnVfx(10, 565, 265, 0x58F8FF);
+                    bridgeClearing = FOG_OPEN_TICKS;
+                    spawnVfx(10, 558, bridgeY - 5, 0x58F8FF);
                     midlet.playSfx(GuardianWarMIDlet.SFX_BUILD);
                     advanceQuest(QTYPE_FOG, 1);
                     DataStore.saveGame();
                     showToast("Đã giải phong ấn sương mù!", PixFont.COL_GOLD);
                 } else if (DataStore.wood == 0 && (tickCount % 60 == 0)) {
-                    spawnFloat(555, 238, "Không đủ Gỗ", PixFont.COL_RED);
+                    spawnFloat(507, bridgeY - 32, "Không đủ Gỗ", PixFont.COL_RED);
                 }
             }
         }
@@ -2255,15 +2694,22 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         if (!DataStore.isTownZone(z) && z + 1 < DataStore.zoneCount && DataStore.zoneUnlocked[z + 1] == 0) {
             for (int b = 0; b < bldgCount; b++) {
                 if (bldgAction[b] == -2 && approxDist(leaderX, leaderY, bldgX[b], bldgY[b]) <= 62) {
+                    if (DataStore.zoneBossCleared[z] == 0) {
+                        if (toastTicks == 0) showToast("Hạ trùm để mở cổng", PixFont.COL_GOLD);
+                        break;
+                    }
                     int needW = (DataStore.zoneFogWood[z + 1] & 0xFFFF) - DataStore.zoneWoodFed[z + 1];
                     if (needW > 0 && DataStore.wood > 0 && (tickCount % 5 == 0)) {
-                        int step = (needW > 8 && DataStore.wood >= 8) ? 8 : 1;
+                        int step = 8 + (DataStore.zoneFogWood[z+1] & 65535) / 12;
+                        if (step > needW) step = needW;
+                        if (step > DataStore.wood) step = DataStore.wood;
                         DataStore.wood -= step;
                         DataStore.zoneWoodFed[z + 1] += (short) step;
                         needW -= step;
                     }
                     if (needW <= 0) {
                         DataStore.zoneUnlocked[z + 1] = 1;
+                        exitClearing = FOG_OPEN_TICKS;
                         bldgSpr0[b] = 7;
                         bldgSpr1[b] = 7;
                         spawnVfx(10, bldgX[b], bldgY[b] - 14, 0x58F8FF);
@@ -2291,6 +2737,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             if (kind == 12) {
                 propKind[p] = 13;
                 DataStore.zoneChestDone[z] = 1;
+                checkQuestAutoCompletion();
                 int lv = DataStore.zoneRecLv[z] & 0xFF;
                 int cGold = 400 + lv * 100;
                 int lPct = DataStore.getPetPassiveDropChancePct(DataStore.PPAS_GOLD);
@@ -2331,6 +2778,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 int interval = DataStore.modFastSpeed ? 9 : 18;
                 if ((tickCount % interval) == 0) {
                     int baseChop = (10 + DataStore.maxSquadSlots() * 4) * DataStore.getGatherPowerBonusPct() / 100;
+                    if (DataStore.isInSquad(kind <= 5 ? 1 : 3)) baseChop += baseChop / 2;
                     propHp[p] -= baseChop;
                     propShake[p] = 7;
                     midlet.playSfx(GuardianWarMIDlet.SFX_HIT);
@@ -2354,13 +2802,24 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         }
     }
 
+    private boolean canLeaveTown() {
+        if (DataStore.townBldgBuilt[4] != 0) return true;
+        if (toastTicks == 0) showToast("Xây Lò rèn trước", PixFont.COL_GOLD);
+        return false;
+    }
+
     private void checkAutoGateTransition(int dx, int dy) {
         int z = DataStore.currentZone;
         for (int b = 0; b < bldgCount; b++) {
             int act = bldgAction[b];
             if (act >= -1 || act <= -10) continue;
             if (approxDist(leaderX, leaderY, bldgX[b], bldgY[b]) <= 34) {
+                if (act == -2 && exitClearing > 0 && DataStore.modAutoFarmMode==2 && heldDirs==0) continue;
+                if (act == -2 && DataStore.modAutoFarmMode == 2 && heldDirs == 0 &&
+                    (DataStore.zoneBossCleared[z] == 0 || DataStore.zoneElites[z] != 3 ||
+                     DataStore.zoneChestDone[z] == 0 || DataStore.zoneRescueDone[z] == 0)) continue;
                 if (act == -4 && dy < 0 && z + 1 < DataStore.zoneCount) {
+                    if (!canLeaveTown()) return;
                     DataStore.zoneUnlocked[z + 1] = 1;
                     loadWorldZone(z + 1, 0);
                     return;
@@ -2392,16 +2851,22 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                         mobX[i] = mobHomeX[i];
                         mobY[i] = mobHomeY[i];
                         mobHp[i] = mobMaxHp[i];
+                        mobAtkCd[i] = 32;
+                        mobSkillCd[i] = 100;
+                        mobHitFlash[i] = mobMoving[i] = mobAtkAnim[i] = 0;
+                        mobStunT[i] = mobCurseT[i] = mobFreezeT[i] = 0;
+                        mobDotT[i] = mobDotDmg[i] = mobDotKind[i] = 0;
                     }
                 }
                 continue;
             }
             if (mobAtkCd[i] > 0) mobAtkCd[i]--;
             if (mobAtkAnim[i] > 0) mobAtkAnim[i]--;
-            if (mobIsBotHero[i] && mobSkillCd[i] > 0) mobSkillCd[i]--;
+            if ((mobIsBotHero[i] || elite[i]) && mobSkillCd[i] > 0) mobSkillCd[i]--;
             mobMoving[i] = 0;
             if (mobStunT[i] > 0) { mobStunT[i]--; continue; }   // Choáng: đứng yên
             if (blockEast && mobX[i] > 550) continue;
+            if (playMode == MODE_WORLD && approxDist(leaderX, leaderY, mobX[i], mobY[i]) > 340) continue;
             boolean chilled = (mobFreezeT[i] > 0);
 
             int aggro = (playMode == MODE_WORLD || playMode == MODE_TUTORIAL) ? 142 : (playMode == MODE_DEFENSE ? 115 : 460);
@@ -2414,6 +2879,10 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 if (approxDist(mobX[i], mobY[i], tx, ty) > reach) {
                     if (!chilled || (tickCount & 1) == 0) stepEntityTowards(mobX, mobY, i, tx, ty, 1);
                     mobMoving[i] = 1;
+                } else if (elite[i] && mobSkillCd[i] <= 0) {
+                    mobSkillCd[i] = 210;
+                    mobAtkAnim[i] = 20;
+                    spawnAoeCircle(tx, ty, 34, 57, mobAtk[i] * 2);
                 } else if (mobIsBotHero[i] && mobSkillCd[i] <= 0) {
                     // Tướng địch trong Đấu trường PvP 6v6 & 4 Tháp Thử Thách tung Chiêu 1 thật kèm VFX + SFX!
                     int bh = mobType[i];
@@ -2476,7 +2945,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 if (bossRespawn == 0 && playMode == MODE_WORLD) {
                     int bIdx = DataStore.zoneBossIdx[z];
                     int recLv = (DataStore.zoneRecLv[z] & 0xFF) + (DataStore.worldDifficultyLv - 1) * 4;
-                    if (bIdx >= 0) spawnBoss(bIdx, 825, 270, recLv, DataStore.bossName[bIdx]);
+                    if (bIdx >= 0) spawnBoss(bIdx, lairX, lairY, recLv, DataStore.bossName[bIdx]);
                 }
             }
             return;
@@ -2506,10 +2975,15 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         if (hSlot >= 0) {
             int tx = sqX[hSlot], ty = sqY[hSlot];
             bossFaceLeft = (tx < bossX);
-            if (approxDist(bossX, bossY, tx, ty) > 46) {
+            if (approxDist(bossX, bossY, tx, ty) > 62) {
                 if (!bossChilled || (tickCount & 1) == 0) {
+                    if (crossRiver(bossX, tx)) {
+                        ty = bridgeY;
+                        if (bossY < bridgeY - 30 || bossY > bridgeY + 30) tx = bossX;
+                    }
                     if (tx > bossX + 1) bossX += 1; else if (tx < bossX - 1) bossX -= 1;
-                    if (ty > bossY + 1) bossY += 1; else if (ty < bossY - 1) bossY -= 1;
+                    int ny = bossY + (ty > bossY ? 1 : ty < bossY ? -1 : 0);
+                    if (walkable(bossX, ny)) bossY = ny;
                 }
                 bossMoving = 1;
             } else if (bossAtkCd <= 0) {
@@ -2522,7 +2996,40 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 bossSkillCd = 200;
                 bossAtkAnim = 24;
                 int style = DataStore.bossAoeStyle[bossIdx] & 3;
-                if (style == 1) {
+                if (bossIdx == 16) {
+                    for (int i=0;i<3;i++) spawnAoeCircle(leaderX+48*(i-1),leaderY,33,48+22*i,bossAtk*2);
+                    spawnVfx(10,bossX,bossY-32,0xFFEC84);
+                } else if (bossIdx == 17) {
+                    for (int i=0;i<5;i++) spawnAoeCircle(leaderX+(i-2)*38,leaderY+(i%2==0?21:-21),28,58+i*9,bossAtk*2);
+                    spawnVfx(1,bossX,bossY-10,0xFFA845);
+                } else if (bossIdx == 18) {
+                    for (int i=-2;i<=2;i++) spawnProjectile(false,4,bossX,bossY-24,tx,ty-15+i*24,bossAtk,false);
+                    spawnAoeCircle(tx,ty,51,75,bossAtk*2);
+                } else if (bossIdx == 19) {
+                    spawnAoeCircle(bossX,bossY,84,90,bossAtk*3);
+                    triggerScreenShake(8);
+                } else if (bossIdx == DataStore.DARK_OCTOPUS) {
+                    // Bạch tuộc bóng đêm (World Boss 2): Impale + GroundQuake + SummonTentacle + EnergyBurst!
+                    spawnAoeCircle(leaderX, leaderY, 44, 64, bossAtk * 2);
+                    spawnAoeCircle(bossX - 58, bossY - 28, 36, 74, (bossAtk * 5) / 2);
+                    spawnAoeCircle(bossX - 58, bossY + 28, 36, 74, (bossAtk * 5) / 2);
+                    for (int a = -1; a <= 1; a++) {
+                        spawnProjectile(false, 4, bossX, bossY - 20, tx, ty + a * 34, bossAtk, false);
+                    }
+                    spawnVfx(7, bossX, bossY - 24, 0xB858FF);
+                    // Triệu hồi tối đa 2 Xúc tu bóng đêm phụ chiến
+                    int aliveTent = 0;
+                    for (int m = 0; m < 4; m++) if (mobAlive[m]) aliveTent++;
+                    if (aliveTent < 2) {
+                        for (int m = 0; m < 2; m++) {
+                            if (!mobAlive[m]) {
+                                spawnMob(m, 17 % DataStore.enemyCount, false, bossX - 68, bossY + (m == 0 ? -42 : 42), 45);
+                                spawnVfx(7, mobX[m], mobY[m] - 12, 0x70E8FF);
+                            }
+                        }
+                    }
+                    triggerScreenShake(7);
+                } else if (style == 1) {
                     spawnAoeCircle(leaderX, leaderY, 38, 76, bossAtk * 2);
                     spawnAoeCircle(leaderX - 46, leaderY + 24, 30, 84, (bossAtk * 3) / 2);
                     spawnAoeCircle(leaderX + 46, leaderY - 24, 30, 84, (bossAtk * 3) / 2);
@@ -2538,9 +3045,19 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         }
     }
 
-    private static void stepEntityTowards(int[] xs, int[] ys, int idx, int tx, int ty, int spd) {
+    private void stepEntityTowards(int[] xs, int[] ys, int idx, int tx, int ty, int spd) {
+        boolean actor = xs == mobX || xs == sumX;
+        if (actor && crossRiver(xs[idx], tx)) {
+            ty = bridgeY;
+            if (ys[idx] < bridgeY - 30 || ys[idx] > bridgeY + 30) tx = xs[idx];
+        }
+        int ox = xs[idx], oy = ys[idx];
         if (tx > xs[idx] + spd) xs[idx] += spd; else if (tx < xs[idx] - spd) xs[idx] -= spd;
         if (ty > ys[idx] + spd) ys[idx] += spd; else if (ty < ys[idx] - spd) ys[idx] -= spd;
+        if (actor && !walkable(xs[idx], ys[idx])) {
+            xs[idx] = ox;
+            ys[idx] = oy;
+        }
     }
 
     /** Quái / trùm chọn mục tiêu: ưu tiên tướng đang Khiêu khích trong tầm (+60px), nếu không thì tướng gần nhất. */
@@ -2569,7 +3086,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     }
 
     private void damageHeroSlot(int slot, int dmg) {
-        if (DataStore.modGodMode || playMode == MODE_TUTORIAL) return;
+        if (DataStore.modGodMode || playMode == MODE_TUTORIAL || (sqHeroIdx[slot] == 53 && ghostTicks > 0)) return;
         if (sqHp[slot] <= 0) return;
         // Né tránh từ dòng phụ Trang bị (%Né tránh)!
         int evPct = DataStore.getSquadEvasionPct();
@@ -2583,6 +3100,11 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         if (teamDefT > 0) dmg = (dmg * 70) / 100;          // Giáp cả đội
         if (teamCleanseT > 0) dmg = (dmg * 80) / 100;      // Thanh tẩy kháng hiệu ứng
         if (sqTauntT[slot] > 0) dmg = (dmg * 70) / 100;    // Tướng đang Khiêu khích chịu đòn giỏi hơn
+        if (playMode == MODE_PVP) {
+            int pb = DataStore.getPvpSlotBuff(slot);
+            if (pb == 4) dmg = (dmg * 80) / 100;
+            else if (pb == 5) dmg = (dmg * 85) / 100;
+        }
         if (dmg < 1) dmg = 1;
         // Khiên chắn hấp thụ sát thương trước khi trừ Máu!
         if (sqShield[slot] > 0) {
@@ -2596,6 +3118,12 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             }
         }
         sqHp[slot] -= dmg;
+        if (sqHp[slot] <= 0 && sqHeroIdx[slot] == 53 && DataStore.heroLv[53] >= 10 && sqSkill2Cd[slot] == 0) {
+            ghostTicks = 180;
+            sqHp[slot] = sqMaxHp[slot] / 5;
+            sqSkill2Cd[slot] = 1500;
+            signatureFx(107, slot, sqX[slot], sqY[slot]-16);
+        }
         if (sqHp[slot] < 0) sqHp[slot] = 0;
         spawnFloat(sqX[slot], sqY[slot] - 28, "-" + dmg, PixFont.COL_RED);
     }
@@ -2616,7 +3144,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             if (aoeTimer[i] <= 0) continue;
             aoeTimer[i]--;
             if (aoeTimer[i] == 0) {
-                spawnVfx(bossIdx == DataStore.bossCount - 1 ? 11 : 3, aoeX[i], aoeY[i] - 10, 0xFF3828);
+                spawnVfx(bossIdx == DataStore.LUCIFER ? 11 : 3, aoeX[i], aoeY[i] - 10, 0xFF3828);
                 triggerScreenShake(7);
                 midlet.playSfx(GuardianWarMIDlet.SFX_SK_FIRE);
                 for (int s = 0; s < maxS; s++) {
@@ -2657,6 +3185,11 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             prjLife[i]--;
             if (prjLife[i] <= 0) { prjActive[i] = false; continue; }
             if (prjFromPlayer[i]) {
+                if (playMode == MODE_WORLD && DataStore.currentZone > 0 &&
+                        DataStore.zoneInnerFogCleared[DataStore.currentZone] == 0 && prjX[i] > 523) {
+                    prjActive[i] = false;
+                    continue;
+                }
                 pendingHitFx = prjFx[i];
                 if (bossAlive && approxDist(prjX[i], prjY[i], bossX, bossY - 20) <= 30) {
                     prjActive[i] = false;
@@ -2684,6 +3217,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         DataStore.getVfxStrip(id);
         for (int i = 0; i < MAX_VFX; i++) {
             if (vfxLife[i] <= 0) {
+                sig[i] = 0;
                 vfxStripId[i] = id;
                 vfxX[i] = x;
                 vfxY[i] = y;
@@ -2752,7 +3286,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             if (res >= 0) {
                 showToast("Nhặt: " + DataStore.eqName[eqId] + " [" + UIRenderer.RARITY_NAMES[rar] + "]", PixFont.rarityColor(rar));
             } else {
-                showToast("Túi đầy -> Tách +" + (1 + rar) + " Đá CH", PixFont.COL_GREEN);
+                showToast("Tách +" + (80 + rar * 90) + " Vàng +" + (1 + rar) + " Đá CH", PixFont.COL_GREEN);
             }
         }
     }
@@ -2761,15 +3295,15 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         int adjX = x;
         int adjY = y;
         // Chống đè chữ chiến đấu 100%: tự đẩy dòng mới lên trên & lệch ngang nhẹ nếu trùng tọa độ chữ đang bay!
-        for (int pass = 0; pass < 3; pass++) {
+        for (int pass = 0; pass < 5; pass++) {
             boolean hit = false;
             for (int j = 0; j < MAX_FLOATS; j++) {
                 if (fltLife[j] > 10) {
                     int dx = fltX[j] - adjX; if (dx < 0) dx = -dx;
                     int dy = fltY[j] - adjY; if (dy < 0) dy = -dy;
-                    if (dx < 38 && dy < 13) {
-                        adjY = fltY[j] - 13;
-                        adjX += ((j & 1) == 0 ? 7 : -7);
+                    if (dx < 45 && dy < 13) {
+                        adjX = x + ((pass & 1) == 0 ? 1 : -1) * (32 + (pass >> 1)*18);
+                        adjY = y - (pass >> 1)*14;
                         hit = true;
                         break;
                     }
@@ -2786,7 +3320,9 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     }
 
     private void updateDropsAndFloats() {
-        for (int i = 0; i < MAX_VFX; i++) if (vfxLife[i] > 0) vfxLife[i]--;
+        for (int i = 0; i < MAX_VFX; i++) {
+            if (vfxLife[i] > 0 && --vfxLife[i] == 0) sigSheet[i] = null;
+        }
         for (int i = 0; i < MAX_FLOATS; i++) {
             if (fltLife[i] > 0) {
                 fltLife[i]--;
@@ -2900,7 +3436,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             }
             DataStore.addHeroShards(rndHero, 15);
             DataStore.saveGame();
-            if (DataStore.modAutoFarmMode == 3 && (DataStore.getActiveTowerFloor() % 4 == 0)) {
+            if (DataStore.modAutoFarmMode == 3 && (fl % 4 == 0)) {
                 startDungeonRaidMode();
                 showToast("Tháp Tầng " + fl + " xong -> Cày Đột kích!", PixFont.COL_GOLD);
             } else {
@@ -2934,6 +3470,9 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 else { loadWorldZone(0, 0); showToast("Bảo vệ Caerleon 3/3 thắng lợi!", PixFont.COL_GOLD); }
             }
         } else if (playMode == MODE_PVP) {
+            pvpLastWon = true;
+            pvpLastMedals = 15;
+            pvpLastPts = 35;
             if (DataStore.pvpRankPts < 99999) DataStore.pvpRankPts += 35;
             DataStore.pvpMedals = DataStore.clampAdd(DataStore.pvpMedals, 15);
             DataStore.gems = DataStore.clampAdd(DataStore.gems, 180);
@@ -2943,9 +3482,10 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             DataStore.saveGame();
             if (DataStore.modAutoFarmMode == 3) { UIRenderer.pvpOppSeed++; startPvpArenaMode(false); }
             else {
-                int showDmg = pvpMatchDmg > DataStore.MAX_RESOURCE ? DataStore.MAX_RESOURCE : (int) pvpMatchDmg;
+                UIRenderer.preparePvpStatsStrings(this);
                 loadWorldZone(0, 0);
-                showToast("Thắng 6v6 (ST " + PixFont.fmtNum(showDmg) + ") +15 HC!", PixFont.COL_GOLD);
+                toastTicks = 0;
+                menuState = UIRenderer.MENU_PVP_STATS;
             }
         }
     }
@@ -2974,7 +3514,8 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         int bonusGem = 130 + (int) (clamped / 1500L);
         if (bonusGem > 1500) bonusGem = 1500;
         int badges = 8 + (int) (clamped / 25000L);
-        if (badges > 120) badges = 120;
+        if ((DataStore.activeWorldBoss & 1) == 1) badges = (badges * 5) / 4;
+        if (badges > 150) badges = 150;
         String rank = (clamped >= 400000L) ? "SSS" : ((clamped >= 150000L) ? "SS" : ((clamped >= 50000L) ? "S" : "A"));
         int bonusGold = 1800 + (int) (clamped / 25L);
         if (bonusGold > 500000) bonusGold = 500000;
@@ -2982,6 +3523,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         DataStore.gems = DataStore.clampAdd(DataStore.gems, bonusGem);
         DataStore.bossBadges = DataStore.clampAdd(DataStore.bossBadges, badges);
         DataStore.awakenStones = DataStore.clampAdd(DataStore.awakenStones, 10);
+        collectAllRemainingDrops();
         DataStore.saveGame();
         loadWorldZone(0, 0);
         showToast("Hạng " + rank + " • +" + badges + " HH Boss +" + bonusGem + " KC", PixFont.COL_GOLD);
@@ -2990,6 +3532,18 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     private void handleSquadWipe() {
         if (playMode == MODE_WORLDBOSS && raidTotalDmg > 0) {
             finishWorldBossRaid();
+            return;
+        }
+        if (playMode == MODE_PVP) {
+            pvpLastWon = false;
+            pvpLastMedals = 5;
+            pvpLastPts = 0;
+            DataStore.pvpMedals = DataStore.clampAdd(DataStore.pvpMedals, 5);
+            DataStore.saveGame();
+            UIRenderer.preparePvpStatsStrings(this);
+            loadWorldZone(0, 0);
+            toastTicks = 0;
+            menuState = UIRenderer.MENU_PVP_STATS;
             return;
         }
         loadWorldZone(0, 0);
@@ -3005,6 +3559,10 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     private void updateSmoothCamera() {
         int tx = leaderX - (SCREEN_W >> 1);
         int ty = leaderY - (SCREEN_H >> 1);
+        if (bossAlive && playMode != MODE_TUTORIAL && approxDist(leaderX,leaderY,bossX,bossY) <= 143) {
+            tx += (bossX-leaderX)*2/3;
+            ty += (bossY-leaderY)*2/3 - 20;
+        }
         camX += (tx - camX + (tx >= camX ? 2 : -2)) / 3;
         camY += (ty - camY + (ty >= camY ? 2 : -2)) / 3;
         clampCamera();
@@ -3018,30 +3576,37 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     }
 
     private void checkQuestAutoCompletion() {
-        int qt = getActiveQuestType();
-        if (qt == QTYPE_BUILD) {
-            boolean allBuilt = true;
-            for (int i = 4; i < 8; i++) if (DataStore.townBldgBuilt[i] == 0) { allBuilt = false; break; }
-            if (allBuilt) advanceQuest(QTYPE_BUILD, 1);
-        } else if (qt == QTYPE_FOG) {
-            boolean allClear = true;
-            for (int z = 1; z < DataStore.zoneCount; z++) {
-                if (DataStore.zoneUnlocked[z] == 0 || (!DataStore.isTownZone(z) && DataStore.zoneInnerFogCleared[z] == 0)) {
-                    allClear = false;
-                    break;
-                }
-            }
-            if (allClear) advanceQuest(QTYPE_FOG, 1);
-        } else if (qt == QTYPE_RESCUE) {
-            boolean allRescued = true;
-            for (int z = 1; z < DataStore.zoneCount; z++) {
-                if (DataStore.zoneRescueHero[z] >= 0 && DataStore.zoneRescueDone[z] == 0) {
-                    allRescued = false;
-                    break;
-                }
-            }
-            if (allRescued) advanceQuest(QTYPE_RESCUE, 1);
+        if (playMode != MODE_WORLD) return;
+        int z = DataStore.currentZone;
+        int count = DataStore.townBldgBuilt[4] != 0 ? 1 : 0;
+        for (int i=1;i<DataStore.zoneCount;i++) {
+            if (DataStore.zoneKills[i] >= huntGoal(i)) count++;
+            if (DataStore.zoneInnerFogCleared[i] != 0) count++;
+            if (DataStore.zoneChestDone[i] != 0) count++;
+            if (DataStore.zoneRescueDone[i] != 0) count++;
+            if (DataStore.zoneBossCleared[i] != 0) count++;
+            if ((DataStore.zoneElites[i]&1) != 0) count++;
+            if (i >= 9 && (DataStore.zoneElites[i]&2) != 0) count++;
         }
+        DataStore.questIdx = count;
+        DataStore.questProgress = z > 0 && DataStore.zoneKills[z] < huntGoal(z) ? DataStore.zoneKills[z] : 0;
+        if (count <= DataStore.storyPaid) return;
+        int gems=0, gold=0;
+        while (DataStore.storyPaid < count) {
+            int n = ++DataStore.storyPaid;
+            gems += 100 + n*8;
+            gold += 450 + n*90;
+            DataStore.meat = DataStore.clampAdd(DataStore.meat,25+n*4);
+            DataStore.luckyTokens = DataStore.clampAdd(DataStore.luckyTokens,1);
+            DataStore.bpExp += 40;
+            DataStore.addPlayerExp(45+n*5);
+        }
+        DataStore.gems = DataStore.clampAdd(DataStore.gems,gems);
+        DataStore.gold = DataStore.clampAdd(DataStore.gold,gold);
+        midlet.playSfx(GuardianWarMIDlet.SFX_LEVEL_UP);
+        questBannerReward = "+" + gems + " KC  +" + PixFont.fmtNum(gold) + " Vàng";
+        getQuestShortText();
+        questBannerTicks = QUEST_BANNER_TICKS;
     }
 
     // =========================================================================
@@ -3052,13 +3617,20 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         int dy = ty - leaderY;
         if (approxDist(leaderX, leaderY, tx, ty) <= stopDist) return 0;
         int z = DataStore.currentZone;
-        // Nếu cần đi xuyên cầu gỗ qua sông ở x=542..586 trên Map Thế giới mở, tự căn vào giữa lòng cầu y=270!
-        if (playMode == MODE_WORLD && !DataStore.isTownZone(z) && DataStore.zoneInnerFogCleared[z] != 0) {
-            boolean crossingEast = (leaderX <= 548 && tx > 552);
-            boolean crossingWest = (leaderX >= 580 && tx < 576);
-            if ((crossingEast || crossingWest) && (leaderY < 248 || leaderY > 292)) {
-                return (leaderY < 270) ? BIT_DOWN : BIT_UP;
+        if (crossRiver(leaderX, tx)) {
+            if (leaderY < bridgeY - 12) return BIT_DOWN;
+            if (leaderY > bridgeY + 12) return BIT_UP;
+            return tx > leaderX ? BIT_RIGHT : BIT_LEFT;
+        }
+        if (playMode == MODE_WORLD && z == 0) {
+            if (ty < 100 && leaderY > 130) {
+                if (leaderX < 348) return BIT_RIGHT;
+                if (leaderX > 372) return BIT_LEFT;
             }
+            if (dy < -8 && !walkable(leaderX,leaderY-4)) return leaderX < 360 ? BIT_RIGHT : BIT_LEFT;
+            if (dy > 8 && !walkable(leaderX,leaderY+4)) return leaderX < 360 ? BIT_RIGHT : BIT_LEFT;
+            if (dx < -8 && !walkable(leaderX-4,leaderY)) return leaderY < 260 ? BIT_DOWN : BIT_UP;
+            if (dx > 8 && !walkable(leaderX+4,leaderY)) return leaderY < 260 ? BIT_DOWN : BIT_UP;
         }
         int dirs = 0;
         if (dx > 8) dirs |= BIT_RIGHT;
@@ -3119,9 +3691,13 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         // 4. Đang ở Làng Caerleon / Làng Thế giới mở:
         int z = DataStore.currentZone;
         if (DataStore.isTownZone(z)) {
+            if (DataStore.townBldgBuilt[4] == 0 && DataStore.wood + DataStore.townBldgWoodFed[4] < DataStore.TOWN_BLDG_WOOD_REQ[4]) {
+                for (int p=0;p<propCount;p++) if (propKind[p]<=5 && propRespawn[p]==0)
+                    return steerTowardsPoint(propX[p],propY[p],35);
+            }
             for (int b = 0; b < bldgCount; b++) {
                 int rm = bldgRoadmapSlot[b];
-                if (rm >= 4 && rm < 8 && DataStore.townBldgBuilt[rm] == 0) {
+                if (rm == 4 && DataStore.townBldgBuilt[4] == 0) {
                     int need = DataStore.TOWN_BLDG_WOOD_REQ[rm] - DataStore.townBldgWoodFed[rm];
                     if (DataStore.wood >= need) {
                         return steerTowardsPoint(bldgX[b], bldgY[b], 32);
@@ -3162,7 +3738,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         if (!fogOpen) {
             int needInner = getInnerFogBridgeWoodReq(z) - DataStore.zoneInnerWoodFed[z];
             if (DataStore.wood >= needInner) {
-                return steerTowardsPoint(532, 270, 20);
+                return steerTowardsPoint(518, bridgeY, 16);
             }
         }
 
@@ -3170,16 +3746,41 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         if (DataStore.modAutoFarmMode == 2 && fogOpen && z + 1 < DataStore.zoneCount) {
             if (DataStore.zoneUnlocked[z + 1] == 0) {
                 int needEast = (DataStore.zoneFogWood[z + 1] & 0xFFFF) - DataStore.zoneWoodFed[z + 1];
-                if (DataStore.wood >= needEast) {
-                    return steerTowardsPoint(916, 270, 24);
+                if (DataStore.wood >= needEast && DataStore.zoneBossCleared[z] != 0) {
+                    return steerTowardsPoint(916, exitY, 24);
                 }
-            } else if (DataStore.zoneBossCleared[z] != 0 || DataStore.zoneBossIdx[z] < 0) {
-                if (approxDist(leaderX, leaderY, 926, 270) <= 36) return BIT_RIGHT;
-                return steerTowardsPoint(930, 270, 8);
+            } else if (DataStore.zoneBossCleared[z] != 0 &&
+                       DataStore.zoneElites[z] == 3 && DataStore.zoneChestDone[z] != 0 &&
+                       DataStore.zoneRescueDone[z] != 0 && DataStore.zoneKills[z] >= huntGoal(z)) {
+                if (exitClearing > 0) return 0;
+                if (approxDist(leaderX,leaderY,926,exitY) <= 28) return BIT_RIGHT;
+                return steerTowardsPoint(921, exitY, 6);
             }
         }
 
         // Săn Quái vật hoặc Đại Boss gần nhất: dừng ở tầm 66px để cả 6 tướng xả Skill 1 + Skill 2!
+        boolean needWood = DataStore.modAutoFarmMode == 2 && (!fogOpen ||
+                (z+1 < DataStore.zoneCount && DataStore.zoneUnlocked[z+1] == 0 &&
+                DataStore.wood + DataStore.zoneWoodFed[z+1] < (DataStore.zoneFogWood[z+1] & 65535)));
+        if (needWood) {
+            int tree = -1, best = 9999;
+            for (int p = 0; p < propCount; p++) {
+                if (propKind[p] > 5 || propRespawn[p] > 0 || (!fogOpen && propX[p] > 523)) continue;
+                int d = approxDist(leaderX, leaderY, propX[p], propY[p]);
+                if (d < best) { tree = p; best = d; }
+            }
+            if (tree >= 0) return steerTowardsPoint(propX[tree], propY[tree], 35);
+        }
+        if (DataStore.modAutoFarmMode == 2) {
+            for (int i=0;i<MAX_MOBS;i++) {
+                if (elite[i] && mobAlive[i] && (mobX[i] < 525 || fogOpen) &&
+                        (DataStore.zoneElites[z] & (i < 12 ? 1 : 2)) == 0) {
+                    return steerTowardsPoint(mobX[i],mobY[i],62);
+                }
+            }
+        }
+        if (fogOpen && DataStore.modAutoFarmMode == 2 && bossAlive && DataStore.zoneBossCleared[z] == 0)
+            return steerTowardsPoint(bossX, bossY, 72);
         int enemyCode = findNearestEnemyForHero(leaderX, leaderY, 9999);
         if (enemyCode != -1) {
             int tx = (enemyCode == 999) ? bossX : mobX[enemyCode];
@@ -3206,64 +3807,39 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     // =========================================================================
     // CHUỖI NHIỆM VỤ LỘ TRÌNH CHÍNH TUYẾN (STORYQUESTCONFIG + WORLDBUILDINGCONFIG)
     // =========================================================================
-    private static final int[] STORY_Q_TYPES = {
-        QTYPE_BUILD, QTYPE_KILL, QTYPE_RESCUE, QTYPE_CHOP, QTYPE_FOG, QTYPE_BOSS, QTYPE_GACHA, QTYPE_UPGRADE
-    };
-    private static final int[] STORY_Q_GOALS = { 1, 3, 1, 6, 1, 1, 1, 1 };
+    private static final int Q_ELITE = 8, Q_CHEST = 9, Q_NEXT = 10, Q_END = 11;
+    private static int huntGoal(int z) { return 3 + z / 3; }
 
     private int getActiveQuestType() {
-        if (DataStore.questIdx < STORY_Q_TYPES.length) return STORY_Q_TYPES[DataStore.questIdx];
-        int cyc = (DataStore.questIdx - STORY_Q_TYPES.length) % 5;
-        switch (cyc) {
-            case 0: return QTYPE_KILL;
-            case 1: return QTYPE_CHOP;
-            case 2: return QTYPE_FOG;
-            case 3: return QTYPE_BOSS;
-            default: return QTYPE_GACHA;
-        }
+        int z = DataStore.currentZone;
+        if (DataStore.questIdx >= 126) return Q_END;
+        if (DataStore.townBldgBuilt[4] == 0) return QTYPE_BUILD;
+        if (z == 0) return Q_NEXT;
+        if (DataStore.zoneKills[z] < huntGoal(z)) return QTYPE_KILL;
+        if ((DataStore.zoneElites[z]&1) == 0) return Q_ELITE;
+        if (DataStore.zoneInnerFogCleared[z] == 0) return QTYPE_FOG;
+        if (DataStore.zoneRescueDone[z] == 0) return QTYPE_RESCUE;
+        if (DataStore.zoneChestDone[z] == 0) return Q_CHEST;
+        if (z >= 9 && (DataStore.zoneElites[z]&2) == 0) return Q_ELITE;
+        if (DataStore.zoneBossCleared[z] == 0) return QTYPE_BOSS;
+        return Q_NEXT;
     }
 
     private int getActiveQuestGoal() {
-        if (DataStore.questIdx < STORY_Q_GOALS.length) return STORY_Q_GOALS[DataStore.questIdx];
-        int t = getActiveQuestType();
-        int step = (DataStore.questIdx - STORY_Q_TYPES.length) / 5;
-        if (t == QTYPE_KILL) return 5 + step * 2;
-        if (t == QTYPE_CHOP) return 12 + step * 6;
-        return 1;
+        return getActiveQuestType() == QTYPE_KILL ? huntGoal(DataStore.currentZone) : 1;
     }
 
     public void advanceQuest(int qType, int delta) {
-        if (playMode == MODE_TUTORIAL) return;
-        if (getActiveQuestType() != qType) return;
-        DataStore.questProgress += delta;
-        int need = getActiveQuestGoal();
-        if (DataStore.questProgress >= need) {
-            DataStore.questProgress = 0;
-            DataStore.questIdx++;
-            int rwGem = 100 + DataStore.questIdx * 25;
-            int rwGold = 450 + DataStore.questIdx * 180;
-            DataStore.gems = DataStore.clampAdd(DataStore.gems, rwGem);
-            DataStore.gold = DataStore.clampAdd(DataStore.gold, rwGold);
-            DataStore.meat = DataStore.clampAdd(DataStore.meat, 25 + DataStore.questIdx * 10);
-            DataStore.luckyTokens = DataStore.clampAdd(DataStore.luckyTokens, 1);
-            DataStore.bpExp += 40;
-            DataStore.addPlayerExp(45 + DataStore.questIdx * 15);
-            midlet.playSfx(GuardianWarMIDlet.SFX_LEVEL_UP);
-            questBannerReward = "+" + rwGem + " KC   +" + PixFont.fmtNum(rwGold) + " Vàng   +1 Xu";
-            questBannerNext = "Tiếp: " + getQuestShortText();
-            questBannerTicks = QUEST_BANNER_TICKS;
-            spawnVfx(10, leaderX, leaderY - 16, 0xFFE048);
-        }
+        if (playMode == MODE_WORLD) checkQuestAutoCompletion();
     }
 
-    // Biểu ngữ hoàn thành nhiệm vụ giữa màn hình (2.5 giây, trượt xuống + nhấp nháy viền)
-    private static final int QUEST_BANNER_TICKS = 150;
+    private static final int QUEST_BANNER_TICKS = 92;
     private int questBannerTicks;
     private String questBannerReward = "";
-    private String questBannerNext = "";
 
     /** Tiến độ nhiệm vụ hiện tại 0..1000 cho thanh tiến độ HUD. */
     public int getQuestProgressPermille() {
+        if (playMode != MODE_WORLD) return 0;
         int g = getActiveQuestGoal();
         if (g <= 0) return 0;
         int p = DataStore.questProgress;
@@ -3274,26 +3850,21 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     private void drawQuestBanner(Graphics g) {
         if (questBannerTicks <= 0) return;
         int el = QUEST_BANNER_TICKS - questBannerTicks;
-        int y = 52;
-        if (el < 10) y = 52 - (10 - el) * 4;                    // trượt vào
-        else if (questBannerTicks < 10) y = 52 - (10 - questBannerTicks) * 4; // trượt ra
-        UIRenderer.drawWoodWindow(g, 40, y, 240, 54);
-        if (((tickCount >> 3) & 1) == 0) {
-            g.setColor(0xFFE058);
-            g.drawRect(42, y + 2, 235, 49);
-        }
-        PixFont.drawCenter(g, "HOÀN THÀNH NHIỆM VỤ", 160, y + 4, PixFont.COL_GOLD);
-        PixFont.drawCenterClipped(g, questBannerReward, 160, y + 20, 228, PixFont.COL_GREEN);
-        PixFont.drawCenterClipped(g, questBannerNext, 160, y + 35, 228, PixFont.COL_WHITE);
+        int y = 204 + (el < 8 ? 8-el : 0);
+        UIRenderer.drawWoodWindow(g, 5, y, 214, 19);
+        PixFont.drawCenterClipped(g, questBannerReward, 112, y+2, 206, PixFont.COL_GOLD);
     }
 
     private int cacheQuestKey = -1;
     private String strQuestShort = "";
 
     public String getQuestShortText() {
+        if (playMode != MODE_WORLD && playMode != MODE_TUTORIAL)
+            return playMode == MODE_DEFENSE ? "Giữ cây ước nguyện" : playMode == MODE_PVP ? "Đấu đội 6v6" :
+                    playMode == MODE_WORLDBOSS ? "Đánh trùm" : "Hạ hết đối thủ";
         int t = getActiveQuestType();
         int g = getActiveQuestGoal();
-        int key = (DataStore.questIdx << 16) | ((DataStore.questProgress & 0xFF) << 8) | (g & 0xFF);
+        int key = (DataStore.currentZone << 24) | (DataStore.questIdx << 16) | (DataStore.questProgress << 8) | t;
         if (key == cacheQuestKey && strQuestShort.length() > 0) {
             return strQuestShort;
         }
@@ -3301,7 +3872,11 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         String p = " " + DataStore.questProgress + "/" + g;
         String res;
         switch (t) {
-            case QTYPE_BUILD:   res = "Xây Lò rèn tại Làng" + p; break;
+            case QTYPE_BUILD:   res = "Xây Lò rèn tại Làng"; break;
+            case Q_ELITE: res = "Hạ quái tinh anh"; break;
+            case Q_CHEST: res = "Tìm rương"; break;
+            case Q_NEXT: res = DataStore.currentZone == DataStore.zoneCount-1 ? "Còn mốc ở vùng cũ" : "Qua cổng tiếp"; break;
+            case Q_END: res = "Hoàn thành 126/126"; break;
             case QTYPE_KILL:    res = "Tiêu diệt quái" + p; break;
             case QTYPE_RESCUE:  res = "Giải cứu đồng đội" + p; break;
             case QTYPE_CHOP:    res = "Thu thập Gỗ" + p; break;
@@ -3334,6 +3909,9 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         if (playMode != MODE_WORLD) return false;
         int z = DataStore.currentZone;
         int qt = getActiveQuestType();
+        if (z > 0 && DataStore.zoneInnerFogCleared[z] == 0 && (qt == QTYPE_RESCUE || qt == Q_CHEST || qt == QTYPE_FOG)) {
+            outXY[0]=523; outXY[1]=bridgeY; return true;
+        }
 
         if (DataStore.isTownZone(z)) {
             if (qt == QTYPE_BUILD) {
@@ -3353,6 +3931,18 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         switch (qt) {
             case QTYPE_BUILD:
                 outXY[0] = 46; outXY[1] = 270; return true;
+            case Q_END: return false;
+            case Q_NEXT:
+                if (z+1 >= DataStore.zoneCount) return false;
+                outXY[0] = 926; outXY[1] = exitY; return true;
+            case Q_CHEST:
+                outXY[0] = DataStore.routes[z*8+6]; outXY[1] = DataStore.routes[z*8+7]; return true;
+            case Q_ELITE:
+                for (int i=0;i<MAX_MOBS;i++) if (elite[i] && mobAlive[i] &&
+                        (DataStore.zoneElites[z] & (i < 12 ? 1 : 2)) == 0) {
+                    outXY[0] = mobX[i]; outXY[1] = mobY[i]; return true;
+                }
+                return false;
             case QTYPE_RESCUE:
                 for (int p = 0; p < propCount; p++) {
                     if (propKind[p] == 14 && propRespawn[p] == 0) { outXY[0] = propX[p]; outXY[1] = propY[p]; return true; }
@@ -3371,11 +3961,11 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 break;
             }
             case QTYPE_FOG:
-                if (DataStore.zoneInnerFogCleared[z] == 0) { outXY[0] = 555; outXY[1] = 270; return true; }
-                if (z + 1 < DataStore.zoneCount && DataStore.zoneUnlocked[z + 1] == 0) { outXY[0] = 926; outXY[1] = 270; return true; }
+                if (DataStore.zoneInnerFogCleared[z] == 0) { outXY[0] = 555; outXY[1] = bridgeY; return true; }
+                if (z + 1 < DataStore.zoneCount && DataStore.zoneUnlocked[z + 1] == 0) { outXY[0] = 926; outXY[1] = exitY; return true; }
                 break;
             case QTYPE_BOSS:
-                if (DataStore.zoneInnerFogCleared[z] == 0) { outXY[0] = 555; outXY[1] = 270; return true; }
+                if (DataStore.zoneInnerFogCleared[z] == 0) { outXY[0] = 555; outXY[1] = bridgeY; return true; }
                 if (bossAlive) { outXY[0] = bossX; outXY[1] = bossY; return true; }
                 break;
             case QTYPE_KILL: {
@@ -3421,7 +4011,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             case MODE_DEFENSE:   a1 = dungeonWave; break;
             case MODE_TOWER:     a1 = DataStore.getActiveTowerFloor(); a2 = DataStore.activeTowerType & 3; break;
             case MODE_GOLDEN:
-            case MODE_WORLDBOSS: a1 = raidTimerTicks / 60; break;
+            case MODE_WORLDBOSS: a1 = raidTimerTicks / 60; a2 = DataStore.activeWorldBoss & 1; break;
             default:             a1 = DataStore.currentZone; break;
         }
         if (playMode == cacheLocMode && a1 == cacheLocArg1 && a2 == cacheLocArg2 && strLocTitle.length() > 0) {
@@ -3438,7 +4028,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             case MODE_PET_DUNGEON: strLocTitle = "Hầm ngục thú cưng"; break;
             case MODE_COL_DUNGEON: strLocTitle = "Kho báu nữ hoàng"; break;
             case MODE_DEFENSE:     strLocTitle = "Bảo vệ Làng " + dungeonWave + "/3"; break;
-            case MODE_WORLDBOSS:   strLocTitle = "Lucifer " + a1 + "s"; break;
+            case MODE_WORLDBOSS:   strLocTitle = ((DataStore.activeWorldBoss & 1) == 1 ? "Bạch tuộc " : "Lucifer ") + a1 + "s"; break;
             case MODE_PVP:         strLocTitle = "Đấu trường 6v6"; break;
             default:               strLocTitle = DataStore.zoneName[DataStore.currentZone]; break;
         }
@@ -3498,15 +4088,10 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         int shY = (camShakeTicks > 0) ? (((tickCount & 2) == 0 ? 2 : -2)) : 0;
         int viewCamX = camX - shX;
         int viewCamY = camY - shY;
+        if (viewCamX < 0) viewCamX = 0;
+        if (viewCamX > worldW - SCREEN_W) viewCamX = worldW - SCREEN_W;
 
-        // 1 LỆNH BLIT DUY NHẤT VẼ TOÀN BỘ BẢN ĐỒ ĐỊA HÌNH 16-BIT PRE-PAINTED (/maps/m0..m9.png)!
-        Image mapImg = DataStore.getMapImage(activeMapId);
-        if (mapImg != null) {
-            g.drawImage(mapImg, -viewCamX, 18 - viewCamY, Graphics.TOP | Graphics.LEFT);
-        } else {
-            g.setColor(MAP_FALLBACK_RGB[activeMapId % 10]);
-            g.fillRect(0, 18, SCREEN_W, 206);
-        }
+        DataStore.drawTerrain(g,viewCamX,viewCamY,worldW,worldH);
 
         int lScreenX = leaderX - viewCamX;
         int lScreenY = leaderY - viewCamY;
@@ -3527,14 +4112,23 @@ public final class GWCanvas extends GameCanvas implements Runnable {
 
         // Y-Sorting chiều sâu 2.5D cho toàn bộ Công trình, NPC Làng, Cảnh quan, Quái, Boss & Đội hình 6 Anh hùng!
         int sc = 0;
-        for (int b = 0; b < bldgCount && sc < 92; b++) {
+        for (int b = 0; b < bldgCount && sc < 124; b++) {
             int sx = bldgX[b] - viewCamX, sy = bldgY[b] - viewCamY;
             if (sx > -56 && sx < 376 && sy > -36 && sy < 280) {
                 sortKey[sc] = bldgY[b];
                 sortRef[sc++] = (1 << 8) | b;
             }
         }
-        for (int n = 0; n < npcCount && sc < 92; n++) {
+        for (int rf = 0; rf < roofCount && sc < 124; rf++) {
+            int req = roofReqBldg[rf];
+            if (req >= 4 && DataStore.townBldgBuilt[req] == 0) continue;
+            int sx = roofX[rf] - viewCamX, sy = roofY[rf] - viewCamY;
+            if (sx > -48 && sx < 368 && sy > -16 && sy < 288) {
+                sortKey[sc] = roofSortY[rf];
+                sortRef[sc++] = (7 << 8) | rf;
+            }
+        }
+        for (int n = 0; n < npcCount && sc < 124; n++) {
             int rm = npcLinkSlot[n];
             if (rm >= 4 && DataStore.townBldgBuilt[rm] == 0) continue;
             int sx = npcX[n] - viewCamX, sy = npcY[n] - viewCamY;
@@ -3543,7 +4137,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 sortRef[sc++] = (6 << 8) | n;
             }
         }
-        for (int p = 0; p < propCount && sc < 92; p++) {
+        for (int p = 0; p < propCount && sc < 124; p++) {
             if (propRespawn[p] > 90000) continue;
             int sx = propX[p] - viewCamX, sy = propY[p] - viewCamY;
             if (sx > -44 && sx < 364 && sy > -24 && sy < 274) {
@@ -3551,7 +4145,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 sortRef[sc++] = (2 << 8) | p;
             }
         }
-        for (int m = 0; m < MAX_MOBS && sc < 92; m++) {
+        for (int m = 0; m < MAX_MOBS && sc < 124; m++) {
             if (!mobAlive[m]) continue;
             int sx = mobX[m] - viewCamX, sy = mobY[m] - viewCamY;
             if (sx > -40 && sx < 360 && sy > -20 && sy < 270) {
@@ -3559,7 +4153,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 sortRef[sc++] = (3 << 8) | m;
             }
         }
-        if (bossAlive && sc < 92) {
+        if (bossAlive && sc < 124) {
             int bsx = bossX - viewCamX, bsy = bossY - viewCamY;
             if (bsx > -52 && bsx < 372 && bsy > -12 && bsy < 304) {
                 sortKey[sc] = bossY;
@@ -3567,7 +4161,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             }
         }
         int lim = (playMode == MODE_TUTORIAL) ? 4 : DataStore.maxSquadSlots();
-        for (int s = 0; s < lim && sc < 92; s++) {
+        for (int s = 0; s < lim && sc < 124; s++) {
             if (sqHeroIdx[s] >= 0 && sqHp[s] > 0) {
                 sortKey[sc] = sqY[s];
                 sortRef[sc++] = (5 << 8) | s;
@@ -3595,6 +4189,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 case 4: drawBossEntity(g, viewCamX, viewCamY); break;
                 case 5: drawSquadHeroEntity(g, idx, viewCamX, viewCamY); break;
                 case 6: drawTownNpcEntity(g, idx, viewCamX, viewCamY); break;
+                case 7: drawRoofOverlay(g, idx, viewCamX, viewCamY); break;
             }
         }
 
@@ -3645,7 +4240,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 int d8 = computeDir8(tdx, tdy);
                 UIRenderer.drawQuestArrow(g, d8, lScreenX + (tdx * 34) / dist, lScreenY - 12 + (tdy * 34) / dist);
             }
-            if (tsx > 12 && tsx < 308 && tsy > 34 && tsy < 220) {
+            if (tsx > 12 && tsx < 308 && tsy > 104 && tsy < 220 && (playMode != MODE_WORLD || DataStore.zoneInnerFogCleared[DataStore.currentZone]!=0 || tmpTargetXY[0]<524)) {
                 UIRenderer.drawQuestArrow(g, 2, tsx, tsy - 48 - ((tickCount >> 2) & 3));
             }
         }
@@ -3685,6 +4280,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         // 13 Dải Hiệu ứng Chiêu thức đa frame 52x52 (cắt ngoài khung nhìn TRƯỚC khi gọi getVfxStrip!)
         for (int i = 0; i < MAX_VFX; i++) {
             if (vfxLife[i] <= 0) continue;
+            if (sig[i] > 0) { drawSpell(g,i,viewCamX,viewCamY); continue; }
             int vx = vfxX[i] - viewCamX, vy = vfxY[i] - viewCamY;
             if (vx < -30 || vx > 350 || vy < -10 || vy > 254) continue;
             int elapsed = vfxMaxLife[i] - vfxLife[i];
@@ -3707,7 +4303,9 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         for (int i = 0; i < MAX_FLOATS; i++) {
             if (fltLife[i] <= 0) continue;
             int fx = fltX[i] - viewCamX, fy = fltY[i] - viewCamY;
-            if (fx < -64 || fx > 384 || fy < 6 || fy > 232) continue;
+            if (fx < -35 || fx > 355 || fy < 60 || fy > 191) continue;
+            if (fx < 30) fx = 30;
+            if (fx > 290) fx = 290;
             PixFont.drawCenter(g, fltTxt[i], fx, fy, fltCol[i]);
         }
 
@@ -3718,72 +4316,96 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         } else if (menuState != UIRenderer.MENU_NONE) {
             UIRenderer.drawActiveMenu(g, menuState, this, tickCount);
         } else {
-            drawQuestBanner(g);
-            drawToastOverlay(g);
+            if (toastTicks > 0) drawToastOverlay(g);
+            else if (questBannerTicks > 0) drawQuestBanner(g);
+            else if (skillShoutCd > 0 && skillLabel != null)
+                drawClampedWorldLabel(g,skillLabel,114,202,PixFont.COL_GOLD);
         }
         UIRenderer.activeSoftToastText = null;
     }
 
-    private int cacheInnerFogKey = -1, cacheEastFogKey = -1;
-    private String strInnerFog = "", strEastFog = "";
+    private int cacheInnerFogKey = -1;
+    private String strInnerFog = "";
+    private int bridgeClearing, exitClearing;
+    private static final int FOG_OPEN_TICKS = 54;
 
-    private void drawVolumetricPurpleCloudFog(Graphics g, int cx, int cy) {
-        if (playMode != MODE_WORLD || DataStore.imgProps == null) return;
-        int z = DataStore.currentZone;
-        if (DataStore.isTownZone(z)) return;
-
-        int bob = ((tickCount >> 4) & 1) * 2;
-        if (DataStore.zoneInnerFogCleared[z] == 0) {
-            int fxBase = 552 - cx;
-            if (fxBase < 336) {
-                for (int wy = 40; wy < worldH; wy += 36) {
-                    int sy = wy - cy;
-                    if (sy < -40 || sy > 228) continue;
-                    for (int col = 0; col < 5; col++) {
-                        int sx = fxBase + col * 36 + (((wy / 36) & 1) * 14);
-                        if (sx > -48 && sx < 324) {
-                            int fk = ((col + (wy / 36)) & 1) == 0 ? 16 : 17;
-                            g.drawRegion(DataStore.imgProps, (fk % 8) * 48, (fk / 8) * 52, 48, 52, Sprite.TRANS_NONE, sx, sy - 20 + ((col & 1) == 0 ? bob : -bob), Graphics.TOP | Graphics.LEFT);
-                        }
-                    }
-                }
-                int bx = 556 - cx, by = 248 - cy;
-                if (bx > -50 && bx < 340 && by > 10 && by < 220) {
-                    int req = getInnerFogBridgeWoodReq(z);
-                    int fed = DataStore.zoneInnerWoodFed[z];
-                    int k = (fed << 16) | (req & 0xFFFF);
-                    if (k != cacheInnerFogKey) { cacheInnerFogKey = k; strInnerFog = fed + "/" + req; }
-                    UIRenderer.drawWoodSlot(g, bx - 34, by - 17, 68, 18, true);
-                    UIRenderer.drawHudIcon(g, 3, bx - 30, by - 15);
-                    PixFont.draw(g, strInnerFog, bx - 14, by - 15, DataStore.wood >= (req - fed) ? PixFont.COL_GREEN : PixFont.COL_RED);
-                }
+    // Mép mây lượn theo chiều sâu. Khi cổng mở, hai lớp trôi dần ra khỏi lối đi.
+    private void drawFogBank(Graphics g, int wx, int wy, int cx, int cy, int remaining, boolean exit) {
+        int x = wx - cx, y = wy - cy;
+        if (x > 382) return;
+        int progress = remaining == 0 ? 0 : FOG_OPEN_TICKS - remaining;
+        int shift = progress * (progress + 44) / 18;
+        if (x + shift > 410) return;
+        int drift = (tickCount >> 2) & 31;
+        if (drift > 16) drift = 32 - drift;
+        int top = (cy - 90) / 46;
+        for (int row = top; row * 46 - cy < 226; row++) {
+            int sy = row * 46 - cy;
+            int skew = ((row * 7) & 15) - 7;
+            int dy = sy + 42 - y;
+            if (dy < 0) dy = -dy;
+            int open = progress > 0 ? progress * (dy > 140 ? 0 : 140 - dy) / 64 : 0;
+            int sx = x - 15 + shift + open + skew;
+            if (sx > 331) continue;
+            g.setColor(0x3C2755);
+            g.fillRect(sx + 60, sy, 260, 50);
+            for (int col = 0; col < 3; col++) {
+                int px = sx + col * 94 + (col == 0 ? drift/3 : -drift/3);
+                if (px > 321) break;
+                int py = sy + ((col & 1) * 14) + ((row & 1) == 0 ? drift/5 : -drift/5);
+                g.drawImage(DataStore.fogBack,px,py,Graphics.TOP | Graphics.LEFT);
             }
         }
-
-        if (z + 1 < DataStore.zoneCount && DataStore.zoneUnlocked[z + 1] == 0) {
-            int fxEast = 918 - cx;
-            if (fxEast < 328) {
-                for (int wy = 44; wy < worldH; wy += 38) {
-                    int sy = wy - cy;
-                    if (sy > -44 && sy < 226) {
-                        int fk = ((wy / 38) & 1) == 0 ? 16 : 17;
-                        g.drawRegion(DataStore.imgProps, (fk % 8) * 48, (fk / 8) * 52, 48, 52, Sprite.TRANS_NONE, fxEast, sy - 20 + bob, Graphics.TOP | Graphics.LEFT);
-                        g.drawRegion(DataStore.imgProps, (17 % 8) * 48, (17 / 8) * 52, 48, 52, Sprite.TRANS_NONE, fxEast + 30, sy - 16 - bob, Graphics.TOP | Graphics.LEFT);
-                    }
-                }
-                int bx = 905 - cx, by = 225 - cy;
-                if (bx > -40 && bx < 325 && by > 16 && by < 218) {
-                    int req = DataStore.zoneFogWood[z + 1] & 0xFFFF;
-                    int fed = DataStore.zoneWoodFed[z + 1];
-                    int k = (fed << 16) | (req & 0xFFFF);
-                    if (k != cacheEastFogKey) { cacheEastFogKey = k; strEastFog = fed + "/" + req; }
-                    UIRenderer.drawWoodSlot(g, bx - 36, by, 72, 18, true);
-                    UIRenderer.drawHudIcon(g, 3, bx - 32, by + 2);
-                    PixFont.drawClipped(g, strEastFog, bx - 16, by + 2, 48, DataStore.wood >= (req - fed) ? PixFont.COL_GREEN : PixFont.COL_RED);
-                }
+        for (int row = top; row * 46 - cy < 226; row++) {
+            int sy = row * 46 - cy;
+            int dy = sy + 42 - y;
+            if (dy < 0) dy = -dy;
+            int open = progress > 0 ? progress * (dy > 140 ? 0 : 140 - dy) / 64 : 0;
+            int sx = x - 25 + shift + open + ((row*13)&15) - drift/2;
+            if (sx > 321) continue;
+            int py = sy - 6 + ((row & 1) == 0 ? -drift/3 : drift/3);
+            g.drawRegion(DataStore.fogFront,0,0,136,85,(row&1)==0 ? Sprite.TRANS_NONE : Sprite.TRANS_MIRROR,
+                         sx,py,Graphics.TOP | Graphics.LEFT);
+        }
+        if (x < -40 || x > 360 || y < 22 || y > 293) return;
+        int z = DataStore.currentZone;
+        boolean needBoss = exit && DataStore.zoneBossCleared[z] == 0;
+        int paid = exit ? DataStore.zoneWoodFed[z+1] : DataStore.zoneInnerWoodFed[z];
+        int price = exit ? DataStore.zoneFogWood[z+1] & 65535 : getInnerFogBridgeWoodReq(z);
+        if (progress < 25) {
+            int gx = x + (exit ? 0 : 14);
+            g.drawImage(!needBoss && (paid > 0 || progress > 0 || DataStore.wood >= price) ?
+                       DataStore.gateOn : DataStore.gateOff, gx-26,y-56-progress*2,Graphics.TOP | Graphics.LEFT);
+        }
+        if (remaining > 0) return;
+        int bx = x > 268 ? 268 : x < 56 ? 56 : x;
+        int by = y-79;
+        if (by < 59) by = y+14;
+        if (by > 183) by = 183;
+        UIRenderer.drawWoodSlot(g,bx-46,by,92,19,true);
+        if (needBoss) {
+            PixFont.drawCenter(g,"Hạ trùm",bx,by+2,PixFont.COL_GOLD);
+        } else {
+            int key = (paid<<16) | price;
+            if (cacheInnerFogKey != key) {
+                cacheInnerFogKey = key;
+                strInnerFog = paid + "/" + price;
             }
+            UIRenderer.drawHudIcon(g,3,bx-42,by+2);
+            PixFont.drawCenterClipped(g,strInnerFog,bx+9,by+2,68,
+                    DataStore.wood >= price-paid ? PixFont.COL_GREEN : PixFont.COL_RED);
         }
     }
+
+    private void drawVolumetricPurpleCloudFog(Graphics g, int cx, int cy) {
+        int z = DataStore.currentZone;
+        if (playMode != MODE_WORLD || z == 0) return;
+        if (DataStore.zoneInnerFogCleared[z] == 0 || bridgeClearing > 0)
+            drawFogBank(g,558,bridgeY,cx,cy,bridgeClearing,false);
+        if (z+1 < DataStore.zoneCount && (DataStore.zoneUnlocked[z+1] == 0 || exitClearing > 0))
+            drawFogBank(g,931,exitY,cx,cy,exitClearing,true);
+    }
+
 
     private void drawBiomeAmbientMotes(Graphics g) {
         if (!motesReady) {
@@ -3832,6 +4454,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     private final String[] strTownWoodProg = new String[8];
 
     private void drawBuildingEntity(Graphics g, int b, int cx, int cy) {
+        if (bldgAction[b] == -2 && (DataStore.zoneUnlocked[DataStore.currentZone+1] == 0 || exitClearing > 30)) return;
         int sx = bldgX[b] - cx;
         int sy = bldgY[b] - cy;
         int rm = bldgRoadmapSlot[b];
@@ -3879,6 +4502,15 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         else if (cx > SCREEN_W - half) cx = SCREEN_W - half;
         if (y < 58) y = 58;
         PixFont.drawCenter(g, txt, cx, y, col);
+    }
+
+    private void drawRoofOverlay(Graphics g, int rf, int cx, int cy) {
+        if (DataStore.canopySheet == null) return;
+        int sx = roofX[rf] - cx;
+        int sy = roofY[rf] - cy;
+        int k = roofKind[rf];
+        if (k < 0 || k > 4) k = 0;
+        g.drawRegion(DataStore.canopySheet, k * 76, 0, 76, 52, Sprite.TRANS_NONE, sx - 38, sy - 50, Graphics.TOP | Graphics.LEFT);
     }
 
     private void drawTownNpcEntity(Graphics g, int n, int cx, int cy) {
@@ -3933,6 +4565,15 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     private void drawMobEntity(Graphics g, int m, int cx, int cy) {
         int sx = mobX[m] - cx, sy = mobY[m] - cy;
         drawPixelShadow(g, sx, sy - 1, 10, 3, 0x1E2618);
+        if (elite[m]) {
+            g.setColor(0xFFC041);
+            g.drawArc(sx - 17, sy - 7, 34, 11, 0, 360);
+            g.setColor(0x7A2616);
+            g.fillRect(sx - 8, sy - 47, 17, 7);
+            g.setColor(0xFFDC58);
+            g.fillRect(sx - 6, sy - 44, 13, 3);
+            for (int i = -1; i <= 1; i++) g.fillRect(sx + i * 6 - 1, sy - 48, 3, 5);
+        }
         int trans = mobFaceLeft[m] ? Sprite.TRANS_NONE : Sprite.TRANS_MIRROR;
         if (mobIsBotHero[m]) {
             Image sh = DataStore.getHeroSheet(mobType[m]);
@@ -4041,6 +4682,10 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         if (sqShield[s] > 0) {
             g.setColor(0x78F0FF);
             g.drawArc(sx - 18, sy - 8, 36, 14, 0, 360);
+        }
+        if (playMode == MODE_PVP) {
+            g.setColor(UIRenderer.PVP_BUFF_COLORS[DataStore.getPvpSlotBuff(s)]);
+            g.drawArc(sx - 16, sy - 6, 32, 12, 0, 360);
         }
         if (sh != null) g.drawRegion(sh, (sqAnimFrame[s] & 7) * 40, 0, 40, 40, trans, sx - 20, sy - 37, Graphics.TOP | Graphics.LEFT);
         if (visRar >= 4 && s == 0 && DataStore.imgUiSkin != null) {
@@ -4242,6 +4887,9 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 appState = STATE_PLAY;
                 break;
             case 1:
+                UIRenderer.gachaReady = false;
+                UIRenderer.gachaMult = 1;
+                UIRenderer.wheelSpinTicks = 0;
                 DataStore.resetNewGame(false);
                 DataStore.freeLogoImage();
                 appState = STATE_PLAY;
@@ -4291,8 +4939,15 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                         midlet.playSfx(GuardianWarMIDlet.SFX_LEVEL_UP);
                         showToast("Đã hồi phục toàn đội", PixFont.COL_GREEN);
                         return;
+                    } else if (act == -5) {
+                        midlet.playSfx(GuardianWarMIDlet.SFX_CLICK);
+                        openMenuByCode(UIRenderer.MENU_MINE);
+                        UIRenderer.mineTab = 2;
+                        UIRenderer.mineCursor = DataStore.currentZone >= 15 ? 5 : 0;
+                        return;
                     } else if (act == -4) {
                         int nxt = (DataStore.currentZone + 1 < DataStore.zoneCount) ? (DataStore.currentZone + 1) : 1;
+                        if (!canLeaveTown()) return;
                         DataStore.zoneUnlocked[nxt] = 1;
                         loadWorldZone(nxt, 0);
                         return;
@@ -4341,6 +4996,16 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     }
 
     private void handleMenuInput(int keyCode, int dir) {
+        if (menuState == UIRenderer.MENU_GACHA) {
+            if (UIRenderer.gachaSpinTicks > 0 && !isKey2Auto(keyCode) && !isKey3(keyCode)) {
+                if (!isRightSoft(keyCode)) return;
+                UIRenderer.finishSpin(this,rng);
+            }
+            if (UIRenderer.gachaBurstTicks > 0 && !isKey2Auto(keyCode) && !isKey3(keyCode)) {
+                if (isOkKey(keyCode)) { UIRenderer.closeReveal(rng); return; }
+                if (!isRightSoft(keyCode)) return;
+            }
+        }
         if (menuState == UIRenderer.MENU_RAID_CARDS) {
             if ((dir & BIT_LEFT) != 0) UIRenderer.raidCardCursor = (UIRenderer.raidCardCursor + 2) % 3;
             else if ((dir & BIT_RIGHT) != 0) UIRenderer.raidCardCursor = (UIRenderer.raidCardCursor + 1) % 3;
@@ -4451,7 +5116,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                     midlet.playSfx(GuardianWarMIDlet.SFX_CLICK);
                     return;
                 }
-                if (UIRenderer.gachaSpinTicks > 0) return;
+                if (UIRenderer.gachaAutoMode != 0) return;
                 if (isLeftSoft(keyCode)) {
                     UIRenderer.tryPayRefreshBoard(this, rng, true);
                 } else if (isOkKey(keyCode)) {
@@ -4556,7 +5221,9 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                     int z = UIRenderer.getWorldZoneStart(UIRenderer.teleWorldTab) + UIRenderer.teleCursor;
                     if (z == DataStore.currentZone && playMode == MODE_WORLD) {
                         showToast("Đang ở tại vùng này", PixFont.COL_WHITE);
-                    } else if (DataStore.zoneUnlocked[z] != 0) {
+                    } else if (z != 0 && DataStore.currentZone == 0 && !canLeaveTown()) {
+                    return;
+                } else if (DataStore.zoneUnlocked[z] != 0) {
                         closeMenuToGameplay();
                         loadWorldZone(z, 0);
                     } else {
@@ -4697,6 +5364,13 @@ public final class GWCanvas extends GameCanvas implements Runnable {
 
             case UIRenderer.MENU_HELP:
                 if (isOkKey(keyCode) || isRightSoft(keyCode)) menuState = UIRenderer.MENU_SETTINGS;
+                break;
+
+            case UIRenderer.MENU_PVP_STATS:
+                if (isOkKey(keyCode) || isLeftSoft(keyCode) || isRightSoft(keyCode)) {
+                    midlet.playSfx(GuardianWarMIDlet.SFX_CLICK);
+                    closeMenuToGameplay();
+                }
                 break;
         }
     }
@@ -4934,6 +5608,10 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 showToast("Chọn: " + UIRenderer.TOWER_NAMES[DataStore.activeTowerType], PixFont.COL_GOLD);
             } else if (UIRenderer.chalTab == 2) UIRenderer.medalShopOpen = true;
             midlet.playSfx(GuardianWarMIDlet.SFX_CLICK);
+        } else if (isKey3(keyCode) && UIRenderer.chalTab == 2) {
+            DataStore.activeWorldBoss = (DataStore.activeWorldBoss + 1) & 1;
+            midlet.playSfx(GuardianWarMIDlet.SFX_CLICK);
+            showToast(DataStore.activeWorldBoss == 0 ? "Trùm TG 1: Ma Vương Lucifer" : "Trùm TG 2: Bạch tuộc bóng đêm", PixFont.COL_VIP);
         } else if (isOkKey(keyCode) || isLeftSoft(keyCode)) {
             int idx = UIRenderer.chalCursor;
             if (UIRenderer.chalTab == 0) {
@@ -4948,8 +5626,12 @@ public final class GWCanvas extends GameCanvas implements Runnable {
             } else {
                 if (idx == 0) startPvpArenaMode(false);
                 else if (idx == 1) startPvpArenaMode(true);
-                else if (idx == 2) { UIRenderer.pvpOppSeed++; midlet.playSfx(GuardianWarMIDlet.SFX_CLICK); showToast("Đã làm mới đối thủ", PixFont.COL_GREEN); }
-                else if (idx == 3) {
+                else if (idx == 2) {
+                    UIRenderer.pvpOppSeed++;
+                    DataStore.pvpSeason = (DataStore.pvpSeason + 1) % 6;
+                    midlet.playSfx(GuardianWarMIDlet.SFX_CLICK);
+                    showToast("Mùa " + (DataStore.pvpSeason + 1) + " • Đã đổi đối thủ", PixFont.COL_GREEN);
+                } else if (idx == 3) {
                     if (DataStore.pvpStatueLv >= 5) showToast("Đã đạt cấp tối đa", PixFont.COL_GOLD);
                     else if (DataStore.gold >= 500 && DataStore.wood >= 20) {
                         DataStore.gold -= 500; DataStore.wood -= 20;
@@ -4963,8 +5645,12 @@ public final class GWCanvas extends GameCanvas implements Runnable {
     }
 
     private void handleMineAndTraderInput(int keyCode, int dir) {
-        if ((dir & BIT_LEFT) != 0 || (dir & BIT_RIGHT) != 0) {
-            UIRenderer.mineTab ^= 1;
+        if ((dir & BIT_LEFT) != 0) {
+            UIRenderer.mineTab = (UIRenderer.mineTab + 2) % 3;
+            UIRenderer.mineCursor = 0;
+            midlet.playSfx(GuardianWarMIDlet.SFX_CLICK);
+        } else if ((dir & BIT_RIGHT) != 0) {
+            UIRenderer.mineTab = (UIRenderer.mineTab + 1) % 3;
             UIRenderer.mineCursor = 0;
             midlet.playSfx(GuardianWarMIDlet.SFX_CLICK);
         } else if (isRightSoft(keyCode)) {
@@ -5002,32 +5688,81 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                     showToast("+" + gGain + " Vàng  +" + cGain + " Lục bảo!", PixFont.COL_GOLD);
                 } else showToast("Mỏ đang khai thác, hãy chờ thêm!", PixFont.COL_WHITE);
             }
-        } else {
-            if ((dir & BIT_UP) != 0) UIRenderer.mineCursor = (UIRenderer.mineCursor + 4) % 5;
-            else if ((dir & BIT_DOWN) != 0) UIRenderer.mineCursor = (UIRenderer.mineCursor + 1) % 5;
-            else if (isOkKey(keyCode) || isLeftSoft(keyCode)) {
-                switch (UIRenderer.mineCursor) {
-                    case 0:
-                        if (DataStore.wood >= 30) { DataStore.wood -= 30; DataStore.gold = DataStore.clampAdd(DataStore.gold, 600); midlet.playSfx(GuardianWarMIDlet.SFX_PICKUP); showToast("+600 Vàng", PixFont.COL_GOLD); }
-                        else showToast("Cần 30 Gỗ", PixFont.COL_RED);
-                        break;
-                    case 1:
-                        if (DataStore.meat >= 40) { DataStore.meat -= 40; DataStore.enhStones = DataStore.clampAdd(DataStore.enhStones, 12); midlet.playSfx(GuardianWarMIDlet.SFX_PICKUP); showToast("+12 Đá cường hóa", PixFont.COL_GREEN); }
-                        else showToast("Cần 40 Thịt", PixFont.COL_RED);
-                        break;
-                    case 2:
-                        if (DataStore.wood >= 25 && DataStore.crystal >= 15) { DataStore.wood -= 25; DataStore.crystal -= 15; DataStore.refreshTickets = DataStore.clampAdd(DataStore.refreshTickets, 3); midlet.playSfx(GuardianWarMIDlet.SFX_PICKUP); showToast("+3 Vé làm mới", PixFont.COL_GOLD); }
-                        else showToast("Cần 25 Gỗ + 15 Đá", PixFont.COL_RED);
-                        break;
-                    case 3:
-                        if (DataStore.crystal >= 30) { DataStore.crystal -= 30; DataStore.scrolls = DataStore.clampAdd(DataStore.scrolls, 2); midlet.playSfx(GuardianWarMIDlet.SFX_PICKUP); showToast("+2 Cuộn hầm ngục", PixFont.COL_GREEN); }
-                        else showToast("Cần 30 Đá lục bảo", PixFont.COL_RED);
-                        break;
-                    case 4:
-                        if (DataStore.gold >= 1500) { DataStore.gold -= 1500; DataStore.awakenStones = DataStore.clampAdd(DataStore.awakenStones, 15); midlet.playSfx(GuardianWarMIDlet.SFX_PICKUP); showToast("+15 Đá thức tỉnh", PixFont.COL_GOLD); }
-                        else showToast("Cần 1500 Vàng", PixFont.COL_RED);
-                        break;
+        } else if (UIRenderer.mineTab == 1) {
+            if ((dir & BIT_UP) != 0) UIRenderer.mineCursor = (UIRenderer.mineCursor + UIRenderer.TRADER_COUNT - 1) % UIRenderer.TRADER_COUNT;
+            else if ((dir & BIT_DOWN) != 0) UIRenderer.mineCursor = (UIRenderer.mineCursor + 1) % UIRenderer.TRADER_COUNT;
+            else if (isKey1(keyCode)) {
+                UIRenderer.mineCursor = (UIRenderer.mineCursor + 5) % UIRenderer.TRADER_COUNT;
+                midlet.playSfx(GuardianWarMIDlet.SFX_CLICK);
+            } else if (isOkKey(keyCode) || isLeftSoft(keyCode)) {
+                int idx = UIRenderer.mineCursor;
+                if (UIRenderer.canAffordTrade(idx)) {
+                    spendTradeRes(UIRenderer.TRADER_R1[idx], UIRenderer.TRADER_A1[idx]);
+                    if (UIRenderer.TRADER_R2[idx] >= 0) spendTradeRes(UIRenderer.TRADER_R2[idx], UIRenderer.TRADER_A2[idx]);
+                    grantTradeRes(UIRenderer.TRADER_OUT[idx], UIRenderer.TRADER_AMT[idx]);
+                    midlet.playSfx(GuardianWarMIDlet.SFX_PICKUP);
+                    showToast("Đổi thành công!", PixFont.COL_GOLD);
+                } else {
+                    showToast("Không đủ tài nguyên!", PixFont.COL_RED);
                 }
+            }
+        } else {
+            if ((dir & BIT_UP) != 0) UIRenderer.mineCursor = (UIRenderer.mineCursor + DataStore.OUTPOST_COUNT - 1) % DataStore.OUTPOST_COUNT;
+            else if ((dir & BIT_DOWN) != 0) UIRenderer.mineCursor = (UIRenderer.mineCursor + 1) % DataStore.OUTPOST_COUNT;
+            else if (isKey1(keyCode)) {
+                UIRenderer.mineCursor = (UIRenderer.mineCursor + 5) % DataStore.OUTPOST_COUNT;
+                midlet.playSfx(GuardianWarMIDlet.SFX_CLICK);
+            } else if (isOkKey(keyCode) || isLeftSoft(keyCode)) {
+                int idx = UIRenderer.mineCursor;
+                if (DataStore.outpostBuilt[idx] != 0) {
+                    showToast("Công trình đã xây xong!", PixFont.COL_GOLD);
+                } else if (DataStore.zoneUnlocked[DataStore.OUTPOST_ZONE_REQ[idx] & 0xFF] == 0) {
+                    showToast("Cần mở Vùng " + (DataStore.OUTPOST_ZONE_REQ[idx] & 0xFF) + " trước!", PixFont.COL_RED);
+                } else if (UIRenderer.canBuildOutpost(idx)) {
+                    DataStore.wood -= DataStore.OUTPOST_WOOD_REQ[idx];
+                    if (DataStore.OUTPOST_EXTRA_RES[idx] == 0) DataStore.gold -= DataStore.OUTPOST_EXTRA_REQ[idx];
+                    else DataStore.crystal -= DataStore.OUTPOST_EXTRA_REQ[idx];
+                    DataStore.outpostBuilt[idx] = 1;
+                    DataStore.totalBuilds++;
+                    DataStore.markStatsDirty();
+                    syncSquadFromData();
+                    DataStore.saveGame();
+                    midlet.playSfx(GuardianWarMIDlet.SFX_BUILD);
+                    showToast("Đã xây " + DataStore.OUTPOST_NAMES[idx] + "!", PixFont.COL_GOLD);
+                } else {
+                    showToast("Không đủ tài nguyên xây dựng!", PixFont.COL_RED);
+                }
+            }
+        }
+    }
+
+    private void spendTradeRes(int code, int amt) {
+        switch (code) {
+            case 0: DataStore.gold -= amt; break;
+            case 1: DataStore.gems -= amt; break;
+            case 2: DataStore.meat -= amt; break;
+            case 3: DataStore.wood -= amt; break;
+            case 4: DataStore.crystal -= amt; break;
+        }
+    }
+
+    private void grantTradeRes(int code, int amt) {
+        switch (code) {
+            case 0: DataStore.gold = DataStore.clampAdd(DataStore.gold, amt); break;
+            case 2: DataStore.meat = DataStore.clampAdd(DataStore.meat, amt); break;
+            case 3: DataStore.wood = DataStore.clampAdd(DataStore.wood, amt); break;
+            case 4: DataStore.crystal = DataStore.clampAdd(DataStore.crystal, amt); break;
+            case 5: DataStore.scrolls = DataStore.clampAdd(DataStore.scrolls, amt); break;
+            case 6: DataStore.petEggs = DataStore.clampAdd(DataStore.petEggs, amt); break;
+            case 7: DataStore.refreshTickets = DataStore.clampAdd(DataStore.refreshTickets, amt); break;
+            case 8: DataStore.awakenStones = DataStore.clampAdd(DataStore.awakenStones, amt); break;
+            case 9: DataStore.enhStones = DataStore.clampAdd(DataStore.enhStones, amt); break;
+            case 10: DataStore.luckyTokens = DataStore.clampAdd(DataStore.luckyTokens, amt); break;
+            case 13: {
+                int best = DataStore.findHeroByOrigId(1040);
+                if (best < 0) best = 0;
+                DataStore.addHeroShards(best, amt);
+                break;
             }
         }
     }
@@ -5486,7 +6221,7 @@ public final class GWCanvas extends GameCanvas implements Runnable {
         switch (idx) {
             case 0:
                 midlet.playSfx(GuardianWarMIDlet.SFX_CLICK);
-                showToast(DataStore.saveGame() ? "Đã lưu tiến độ Offline!" : "Lỗi lưu dữ liệu", PixFont.COL_GREEN);
+                showToast(saveProgress() ? "Đã lưu tiến độ Offline!" : "Lỗi lưu dữ liệu", PixFont.COL_GREEN);
                 break;
             case 1:
                 DataStore.bgmEnabled = !DataStore.bgmEnabled;
@@ -5506,7 +6241,10 @@ public final class GWCanvas extends GameCanvas implements Runnable {
                 menuState = UIRenderer.MENU_HELP;
                 break;
             case 5:
-                DataStore.saveGame();
+                if (!saveProgress()) {
+                    showToast("Không thể lưu", PixFont.COL_RED);
+                    return;
+                }
                 DataStore.freeMenuAssets();
                 clearTransientEntities();
                 heldDirs = 0;

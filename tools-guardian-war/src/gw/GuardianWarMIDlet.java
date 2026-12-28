@@ -27,6 +27,10 @@ public final class GuardianWarMIDlet extends MIDlet implements Runnable {
     private Player activeBgmPlayer = null;
     private int currentBgmTrack = -1;
     private boolean mp3Supported = false;
+    private static final int[] LAST_PART = {18,17,3,16,16};
+    private static final int[] LAST_MILLIS = {3000,1024,2576,1000,1000};
+    private int pcmPart;
+    private long pcmNext;
     private final Player[] midiFallbackPool = new Player[4];
 
     public static final int SFX_CLICK        = 0;
@@ -134,16 +138,26 @@ public final class GuardianWarMIDlet extends MIDlet implements Runnable {
             int cmd, arg;
             synchronized (audioLock) {
                 while (qHead == qTail && audioRunning) {
-                    try { audioLock.wait(); } catch (InterruptedException ie) {}
+                    long delay = pcmNext == 0 ? 0 : pcmNext - System.currentTimeMillis();
+                    if (delay < 1 && pcmNext != 0) break;
+                    try { audioLock.wait(delay); } catch (InterruptedException ie) {}
                 }
                 if (!audioRunning && qHead == qTail) break;
-                cmd = qCmd[qHead];
-                arg = qArg[qHead];
-                qHead = (qHead + 1) & (Q_SIZE - 1);
+                if (qHead == qTail) {
+                    cmd = CMD_PLAY_BGM;
+                    arg = currentBgmTrack;
+                } else {
+                    cmd = qCmd[qHead];
+                    arg = qArg[qHead];
+                    qHead = (qHead + 1) & (Q_SIZE - 1);
+                }
             }
             if (cmd == CMD_PLAY_BGM) doPlayBgm(arg);
             else if (cmd == CMD_STOP_BGM) doStopBgm();
-            else if (cmd == CMD_PLAY_SFX) doPlaySfx(arg);
+            else if (cmd == CMD_PLAY_SFX) {
+                if (pcmNext > 0 && System.currentTimeMillis() >= pcmNext) doPlayBgm(currentBgmTrack);
+                doPlaySfx(arg);
+            }
             else if (cmd == CMD_STOP_SFX) doStopActiveSfx();
             else if (cmd == CMD_PAUSE) {
                 // Giải phóng toàn bộ kênh CMMFDevSound khi có cuộc gọi đến trên Nokia S60v3
@@ -170,8 +184,7 @@ public final class GuardianWarMIDlet extends MIDlet implements Runnable {
                 }
                 return false;
             }
-            String plat = System.getProperty("microedition.platform");
-            return plat != null && (plat.indexOf("Nokia") >= 0 || plat.indexOf("S60") >= 0 || plat.indexOf("Symbian") >= 0);
+            return false;
         } catch (Throwable t) {
             return false;
         }
@@ -210,14 +223,14 @@ public final class GuardianWarMIDlet extends MIDlet implements Runnable {
         }
         enqueueAudio(CMD_PAUSE, 0);
         if (canvas != null && canvas.isInGameplay()) {
-            DataStore.saveGame();
+            canvas.saveProgress();
         }
     }
 
     protected void destroyApp(boolean unconditional) {
         if (canvas != null) {
             if (canvas.isInGameplay()) {
-                DataStore.saveGame();
+                canvas.saveProgress();
             }
             canvas.stopLoop();
         }
@@ -320,6 +333,10 @@ public final class GuardianWarMIDlet extends MIDlet implements Runnable {
         doStopActiveSfx();
 
         Player sp = sfxPool[sfxId];
+        if (sp != null && sp.getState() == 0) {
+            sp.close();
+            sp = sfxPool[sfxId] = null;
+        }
         if (sp == null) {
             byte[] raw = loadSfxBytes(sfxId);
             if (raw == null) return;
@@ -363,6 +380,13 @@ public final class GuardianWarMIDlet extends MIDlet implements Runnable {
             doCloseBgm();
             return;
         }
+        if (trackIdx == currentBgmTrack && pcmNext > 0) {
+            if (System.currentTimeMillis() < pcmNext) return;
+            pcmPart = pcmPart == LAST_PART[trackIdx] ? 0 : pcmPart+1;
+            doCloseBgm();
+        } else if (trackIdx != currentBgmTrack || activeBgmPlayer == null) {
+            pcmPart = 0;
+        }
         if (trackIdx == currentBgmTrack && activeBgmPlayer != null) {
             try {
                 setPlayerVolume(activeBgmPlayer, BGM_VOL_LEVEL);
@@ -399,7 +423,32 @@ public final class GuardianWarMIDlet extends MIDlet implements Runnable {
             }
         }
 
-        // Ưu tiên 2 (Fallback giả lập PC không có codec MP3): Tái sử dụng 4 kênh MIDI
+        // Giả lập không khai báo MP3. Dùng bản WAV của cùng bài, tránh nạp bộ nhạc cụ MIDI lớn.
+        InputStream wav = null;
+        Player wavePlayer = null;
+        try {
+            wav = getClass().getResourceAsStream("/pcm/" + trackIdx + "-" + pcmPart + ".wav");
+            if (wav != null) {
+                int millis = pcmPart == LAST_PART[trackIdx] ? LAST_MILLIS[trackIdx] : 4000;
+                wavePlayer = Manager.createPlayer(wav, "audio/x-wav");
+                if (wavePlayer != null) {
+                    wavePlayer.realize();
+                    wavePlayer.prefetch();
+                    setPlayerVolume(wavePlayer, BGM_VOL_LEVEL);
+                    wavePlayer.start();
+                    activeBgmPlayer = wavePlayer;
+                    wav.close();
+                    pcmNext = System.currentTimeMillis() + millis;
+                    return;
+                }
+            }
+        } catch (Exception e) {
+            if (wavePlayer != null) wavePlayer.close();
+            if (wav != null) try { wav.close(); } catch (Exception ignored) {}
+        }
+
+        // Dự phòng khi máy không mở được WAV: Tái sử dụng 4 kênh MIDI (chỉ nạp khi trống > 16MB để tránh OOM soundbank trên E72i 24MB)
+        if (Runtime.getRuntime().freeMemory() < 16L * 1024L * 1024L) return;
         InputStream midIs = null;
         try {
             int midIdx = trackIdx < 4 ? trackIdx : 3;
@@ -422,7 +471,7 @@ public final class GuardianWarMIDlet extends MIDlet implements Runnable {
                 p.start();
                 activeBgmPlayer = p;
             }
-        } catch (Exception midErr) {
+        } catch (Throwable midErr) {
             if (midIs != null) {
                 try { midIs.close(); } catch (Exception e2) {}
             }
@@ -430,12 +479,14 @@ public final class GuardianWarMIDlet extends MIDlet implements Runnable {
     }
 
     private void doStopBgm() {
+        if (pcmNext != 0) { doCloseBgm(); return; }
         if (activeBgmPlayer != null) {
             try { activeBgmPlayer.stop(); } catch (Exception e) {}
         }
     }
 
     private void doCloseBgm() {
+        pcmNext = 0;
         if (activeBgmPlayer != null) {
             boolean isPooledMidi = false;
             for (int i = 0; i < 4; i++) {
@@ -444,7 +495,7 @@ public final class GuardianWarMIDlet extends MIDlet implements Runnable {
                     break;
                 }
             }
-            try { activeBgmPlayer.stop(); } catch (Exception e) {}
+            if (activeBgmPlayer.getState() != 0) try { activeBgmPlayer.stop(); } catch (Exception e) {}
             if (!isPooledMidi) {
                 try { activeBgmPlayer.deallocate(); } catch (Exception e) {}
                 try { activeBgmPlayer.close(); } catch (Exception e) {}
@@ -465,7 +516,8 @@ public final class GuardianWarMIDlet extends MIDlet implements Runnable {
 
     private void doStopActiveSfx() {
         if (activeSfxPlayer != null) {
-            try { activeSfxPlayer.stop(); } catch (Exception e) {}
+            if (activeSfxPlayer.getState() == 0) activeSfxPlayer.close();
+            else try { activeSfxPlayer.stop(); } catch (Exception e) {}
             activeSfxPlayer = null;
         }
     }

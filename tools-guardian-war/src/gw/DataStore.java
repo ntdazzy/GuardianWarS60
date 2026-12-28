@@ -59,7 +59,11 @@ public final class DataStore {
     public static String[] enemyName;
     public static byte[] enemyIsRanged;
 
+    public static final int LUCIFER = 15;
+    public static final int DARK_OCTOPUS = 20;
     public static int bossCount;
+    public static Image desertIcons;
+    public static Image fogFront, fogBack, gateOff, gateOn, canopySheet;
     public static String[] bossName;
     public static byte[] bossAoeStyle;
 
@@ -82,6 +86,7 @@ public final class DataStore {
     public static byte[] colBonusPct;
 
     // 5. 20 Vùng đất 3 Thế Giới & 5 Hầm ngục Cuộn
+    public static short[] routes;
     public static int zoneCount;
     public static String[] zoneName;
     public static byte[] zoneWorld;
@@ -143,6 +148,24 @@ public final class DataStore {
     public static final short[] townBldgWoodFed = new short[8];
     public static final short[] TOWN_BLDG_WOOD_REQ = { 0, 0, 0, 0, 5, 10, 12, 15 };
 
+    // 10 Công trình tiền đồn Thế giới 2 & Thế giới 3 (hoàn thiện đủ 18/18 WorldBuildingConfig!)
+    public static final int OUTPOST_COUNT = 10;
+    public static final byte[] outpostBuilt = new byte[OUTPOST_COUNT];
+    public static final String[] OUTPOST_NAMES = {
+        "Trại Tiền Đồn W2", "Đài Quan Sát Mây Tối", "Lò Rèn Cổ Đại W2", "Kho Lương Thảo W2", "Đền Ánh Sáng W2",
+        "Cổng Sa Mạc W3", "Tháp Pha Lê W3", "Tượng Chiến Thần W3", "Điện Pharaon W3", "Đài Vinh Quang W3"
+    };
+    public static final String[] OUTPOST_BONUS_DESC = {
+        "+8% Máu toàn đội", "+5% Chí mạng đội", "+8% Công toàn đội", "+25% Sản lượng Mỏ", "+10% Công & Máu",
+        "+10% Công toàn đội", "+25% Sản lượng Mỏ", "+6% Chí mạng đội", "+12% Máu toàn đội", "+15% Công & Máu"
+    };
+    public static final short[] OUTPOST_WOOD_REQ = { 60, 80, 100, 120, 150, 200, 250, 300, 400, 500 };
+    // Loại tài nguyên phụ: 0=Vàng, 4=Đá lục bảo
+    public static final byte[] OUTPOST_EXTRA_RES = { 0, 4, 0, 4, 4, 0, 4, 0, 4, 4 };
+    public static final short[] OUTPOST_EXTRA_REQ = { 1000, 20, 2000, 30, 50, 4000, 80, 6000, 120, 150 };
+    // Cần mở vùng 10 (W2) cho 0..4, vùng 15 (W3) cho 5..9
+    public static final byte[] OUTPOST_ZONE_REQ = { 10, 10, 10, 10, 10, 15, 15, 15, 15, 15 };
+
     // Đặc quyền & Xếp hạng
     public static int vipSkipAds = 0;
     public static int battlePassVip = 0;
@@ -150,8 +173,28 @@ public final class DataStore {
     public static final int[] elemTowerFloor = new int[] { 1, 1, 1 }; // 0=Sức mạnh, 1=Trí tuệ, 2=Nhanh nhẹn
     public static int activeTowerType = 0; // 0=Bóng tối, 1=Sức mạnh, 2=Trí tuệ, 3=Nhanh nhẹn
     public static int pvpRankPts = 1000;
+    public static int pvpSeason = 0;       // 0..5 chuẩn PVPSlotBuffConfig 6 mùa!
+    public static int activeWorldBoss = 0; // 0=Ma Vương Lucifer, 1=Bạch tuộc bóng đêm
     public static int bestWorldBossDmg = 0;
+    public static int bestWorldBoss2Dmg = 0;
     public static int worldDifficultyLv = 1; // WorldLevelInfoConfig (1..10)
+
+    // Bảng Buff 6 Ô Vị Trí Đấu Trường theo 6 Mùa (chuẩn PVPSlotBuffConfig: 0=+20%Công, 1=+15%CM, 2=+35%STCM, 3=+10%Hút, 4=+20%Giáp, 5=+15%Công/Giáp)
+    public static final byte[][] PVP_SEASON_SLOTS = {
+        { 4, 2, 0, 0, 1, 3 },
+        { 1, 0, 4, 3, 1, 2 },
+        { 0, 4, 2, 4, 1, 0 },
+        { 5, 2, 0, 4, 3, 0 },
+        { 2, 3, 4, 5, 0, 1 },
+        { 3, 0, 1, 2, 4, 5 }
+    };
+    public static int getPvpSlotBuff(int slot) {
+        if (slot < 0 || slot >= 6) return 0;
+        return PVP_SEASON_SLOTS[pvpSeason % 6][slot];
+    }
+    public static int getOutpostMineBonusPct() {
+        return (outpostBuilt[3] != 0 ? 25 : 0) + (outpostBuilt[6] != 0 ? 25 : 0);
+    }
 
     // Tiến độ 56 Anh Hùng & Đội hình 6 người
     public static short[] heroLv;
@@ -206,7 +249,8 @@ public final class DataStore {
     public static short[] zoneInnerWoodFed;
     public static byte[] zoneRescueDone;
     public static byte[] zoneChestDone;
-    public static byte[] zoneBossCleared;
+    public static byte[] zoneBossCleared, zoneKills, zoneElites;
+    public static int storyPaid;
     public static int currentZone = 0;
 
     // Chuỗi Nhiệm vụ Lộ trình Cốt truyện (StoryQuestConfig)
@@ -262,11 +306,13 @@ public final class DataStore {
     private static Image curMenuBg;
     private static int curMenuBgKind = 0;
 
-    private static Image curMapImg;
+    private static final Image[] terrain = new Image[24];
+    private static String terrainPath;
+    private static int prevTiles = -1;
+    public static int terrainLoads;
     private static int curMapId = -1;
 
     private static final Image[] vfxStrips = new Image[DataStore.VFX_STRIP_COUNT];
-    private static final int[] vfxCacheStamp = new int[DataStore.VFX_STRIP_COUNT];
     private static Image cachedPetSheet;
     private static int cachedPetIdx = -1;
 
@@ -535,6 +581,15 @@ public final class DataStore {
             if (heroName[55].startsWith("Krixa"))  { heroIsRanged[55] = 0; heroRange[55] = 38; }
             if (heroName[38].startsWith("Monkey")) { heroSk2Passive[38] = 0; heroSk2Vfx[38] = 10; heroSk2Cd[38] = 360; }
         }
+        heroSk2Passive[14] = 0;
+        heroSk2Cd[14] = 270;
+        heroSk2Fx[14] = FX_FREEZE;
+        heroSk1Fx[2] = FX_NONE;
+        heroSk2Fx[2] = FX_TEAM_HOT;
+        heroSk2Fx[12] = FX_TEAM_DEF;
+        heroSk1Fx[21] = FX_TEAM_HOT;
+        heroSk2Fx[33] = FX_STUN;
+        heroSk2Fx[53] = FX_NONE;
         // Suy ra nhãn vai trò thực tế & chuỗi hiệu ứng gọn từ chính bộ chiêu gốc (0 cấp phát khi vẽ)
         heroFxDesc = new String[heroCount];
         for (int h = 0; h < heroCount; h++) {
@@ -642,15 +697,26 @@ public final class DataStore {
                 enemyIsRanged[i] = (byte) dis.readUnsignedByte();
             }
 
-            bossCount = dis.readUnsignedShort();
+            int baseBossCount = dis.readUnsignedShort();
+            bossCount = baseBossCount + 5;
             bossName = new String[bossCount];
             bossAoeStyle = new byte[bossCount];
-            for (int i = 0; i < bossCount; i++) {
+            for (int i = 0; i < baseBossCount; i++) {
                 bossName[i] = dis.readUTF();
                 dis.readUnsignedShort();
                 bossAoeStyle[i] = (byte) dis.readUnsignedByte();
             }
 
+            bossName[16] = "Pharaon bất tử";
+            bossName[17] = "Vua Cát";
+            bossName[18] = "Rồng lửa ma";
+            bossName[19] = "Khổng lồ sa mạc";
+            bossName[20] = "Bạch tuộc bóng đêm";
+            bossAoeStyle[16] = 1;
+            bossAoeStyle[17] = 2;
+            bossAoeStyle[18] = 3;
+            bossAoeStyle[19] = 0;
+            bossAoeStyle[20] = 2;
             petCount = dis.readUnsignedShort();
             petName = new String[petCount];
             petAtkPct = new byte[petCount];
@@ -716,6 +782,10 @@ public final class DataStore {
                 zoneDungeonLink[i] = dis.readByte();
             }
 
+            zoneBossIdx[15] = 18;
+            zoneBossIdx[16] = 19;
+            zoneBossIdx[17] = 17;
+            zoneBossIdx[18] = 16;
             dungeonCount = dis.readUnsignedShort();
             dungeonName = new String[dungeonCount];
             dungeonBiome = new byte[dungeonCount];
@@ -750,6 +820,8 @@ public final class DataStore {
             zoneRescueDone = new byte[zoneCount];
             zoneChestDone = new byte[zoneCount];
             zoneBossCleared = new byte[zoneCount];
+            zoneKills = new byte[zoneCount];
+            zoneElites = new byte[zoneCount];
 
             heroSheetCache = new Image[heroCount];
             heroCacheStamp = new int[heroCount];
@@ -761,11 +833,21 @@ public final class DataStore {
             imgSkillIcons = Image.createImage("/skicons.png");
             imgHeroIcons = Image.createImage("/hicons.png");
             imgBossIcons = Image.createImage("/bicons.png");
+            desertIcons = Image.createImage("/land/desert.png");
+            fogFront = Image.createImage("/land/FogLayer.png");
+            fogBack = Image.createImage("/land/FogFullLayer.png");
+            gateOff = Image.createImage("/land/fog_gate.png");
+            gateOn = Image.createImage("/land/fog_gate_active.png");
+            canopySheet = Image.createImage("/land/canopy.png");
             imgPetIcons = Image.createImage("/picons.png");
             imgUiSkin = Image.createImage("/ui/uiskin.png");
             imgProps = Image.createImage("/props.png");
             imgNpcs = Image.createImage("/npcs.png");
             imgProj = Image.createImage("/vfx/proj.png");
+            DataInputStream routesIn = new DataInputStream(loaderCls.getResourceAsStream("/land/routes.bin"));
+            routes = new short[zoneCount * 8];
+            for (int i = 0; i < routes.length; i++) routes[i] = routesIn.readShort();
+            routesIn.close();
 
             checkSaveExists();
             resetNewGame(false);
@@ -777,54 +859,56 @@ public final class DataStore {
     // =========================================================================
     // STREAMING BẢN ĐỒ ĐỊA HÌNH PRE-PAINTED & HIỆU ỨNG ĐA FRAME (NHẸ RAM TUYỆT ĐỐI!)
     // =========================================================================
-    public static Image getMapImage(int mapId) {
-        if (mapId < 0 || mapId > 9) mapId = 0;
-        if (curMapId == mapId && curMapImg != null) return curMapImg;
-        curMapImg = null;
-        curMapId = -1;
+    public static void releaseTerrain() {
+        for (int i=0;i<terrain.length;i++) terrain[i]=null;
+        prevTiles=-1;
+    }
+
+    public static void selectTerrain(int mapId) {
+        if (mapId == curMapId) return;
+        releaseTerrain();
+        curMapId = mapId;
+        terrainPath = mapId >= 10 ? "/tiles/z" + (mapId-10) + "-"
+                    : mapId == 0 ? "/tiles/z0-" : "/tiles/a" + mapId + "-";
         freeMenuAssets();
         freeLogoImage();
-        System.gc();
-        try {
-            curMapImg = Image.createImage("/maps/m" + mapId + ".png");
-            curMapId = mapId;
-        } catch (Throwable t) {
-            for (int i = 0; i < VFX_STRIP_COUNT; i++) vfxStrips[i] = null;
-            System.gc();
-            try {
-                curMapImg = Image.createImage("/maps/m" + mapId + ".png");
-                curMapId = mapId;
-            } catch (Throwable t2) {
-                curMapImg = null;
+    }
+
+    // Tối đa 3 x 3 ô đang thấy. Giữ mép đệm hẹp để không nạp lại khi rung màn hình.
+    public static void drawTerrain(javax.microedition.lcdui.Graphics g, int cx, int cy, int w, int h) {
+        int left = (cx-4)/164, top = (cy+8)/135;
+        int right = (cx+323 < w ? cx+323 : w-1)/164;
+        int bottom = (cy+233 < h ? cy+233 : h-1)/135;
+        int key = left + (top<<4) + (right<<8) + (bottom<<12);
+        if (prevTiles != key) {
+            for (int i=0;i<terrain.length;i++) {
+                int a=i%6, b=i/6;
+                // Giữ mép ảnh khi máy quay dao động quanh ranh giới giữa hai ô.
+                if ((a+1)*164 < cx-30 || a*164 > cx+350 || (b+1)*135 < cy-12 || b*135 > cy+254)
+                    terrain[i]=null;
             }
+            prevTiles=key;
         }
-        return curMapImg;
+        for (int y=top;y<=bottom;y++) for (int x=left;x<=right;x++) {
+            int i=y*6+x;
+            if (terrain[i]==null) {
+                try {
+                    terrain[i]=Image.createImage(terrainPath+i+".png");
+                    terrainLoads++;
+                } catch (java.io.IOException e) {
+                    throw new RuntimeException("Terrain "+i);
+                }
+            }
+            g.drawImage(terrain[i],x*164-cx,y*135-cy,javax.microedition.lcdui.Graphics.TOP | javax.microedition.lcdui.Graphics.LEFT);
+        }
     }
 
     public static Image getVfxStrip(int fxId) {
         int id = (fxId >= 0 && fxId < VFX_STRIP_COUNT) ? fxId : 0;
-        if (vfxStrips[id] != null) {
-            vfxCacheStamp[id] = ++cacheClock;
-            return vfxStrips[id];
-        }
-        int loaded = 0, oldestIdx = -1, oldestStamp = Integer.MAX_VALUE;
-        for (int i = 0; i < VFX_STRIP_COUNT; i++) {
-            if (vfxStrips[i] != null) {
-                loaded++;
-                if (vfxCacheStamp[i] < oldestStamp) {
-                    oldestStamp = vfxCacheStamp[i];
-                    oldestIdx = i;
-                }
-            }
-        }
-        // Giữ tối đa 8 dải VFX (đủ cả 6 tướng tung chiêu khác nhau đồng thời -> 0 thrashing PNG ở 60 FPS!)
-        if (loaded >= 8 && oldestIdx >= 0) {
-            vfxStrips[oldestIdx] = null;
-        }
+        if (vfxStrips[id] != null) return vfxStrips[id];
         try {
             String p = "/vfx/fx" + (id < 10 ? ("0" + id) : Integer.toString(id)) + ".png";
             vfxStrips[id] = Image.createImage(p);
-            vfxCacheStamp[id] = ++cacheClock;
         } catch (Throwable t) {}
         return vfxStrips[id];
     }
@@ -846,13 +930,9 @@ public final class DataStore {
         curMenuBg = null;
         curMenuBgKind = BG_NONE;
         // Giải phóng các dải VFX chiến đấu tạm thời khi mở Menu toàn màn hình để giữ đỉnh RAM S60v3 luôn < 3.5 MB!
-        for (int i = 0; i < VFX_STRIP_COUNT; i++) {
-            if (i != 0 && i != 10) vfxStrips[i] = null;
-        }
-        for (int i = 0; i < enemyCount; i++) {
-            enemySheetCache[i] = null;
-        }
-        System.gc();
+        releaseTerrain();
+        for (int i=0;i<heroCount;i++) if (!isInSquad(i)) heroSheetCache[i]=null;
+        for (int i=0;i<enemyCount;i++) enemySheetCache[i]=null;
         String path;
         switch (kind) {
             case BG_GACHA: path = "/ui/bg_gacha.png"; break;
@@ -977,7 +1057,7 @@ public final class DataStore {
                 }
             }
         }
-        if (loaded >= 3 && oldestIdx >= 0) enemySheetCache[oldestIdx] = null;
+        if (loaded >= 5 && oldestIdx >= 0) enemySheetCache[oldestIdx] = null;
         try {
             String p = "/e/" + (idx < 10 ? ("0" + idx) : Integer.toString(idx)) + ".png";
             enemySheetCache[idx] = Image.createImage(p);
@@ -1214,6 +1294,10 @@ public final class DataStore {
             int eid = (s == 6) ? equippedRing : equipped[s];
             if (eid >= 0 && eqSlotSubType[s] == 1) pct += eqSlotSubVal[s] & 0xFF;
         }
+        if (outpostBuilt[0] != 0) pct += 8;
+        if (outpostBuilt[4] != 0) pct += 10;
+        if (outpostBuilt[8] != 0) pct += 12;
+        if (outpostBuilt[9] != 0) pct += 15;
         return pct;
     }
 
@@ -1253,6 +1337,10 @@ public final class DataStore {
             int eid = (s == 6) ? equippedRing : equipped[s];
             if (eid >= 0 && eqSlotSubType[s] == 0) pct += eqSlotSubVal[s] & 0xFF;
         }
+        if (outpostBuilt[2] != 0) pct += 8;
+        if (outpostBuilt[4] != 0) pct += 10;
+        if (outpostBuilt[5] != 0) pct += 10;
+        if (outpostBuilt[9] != 0) pct += 15;
         return pct;
     }
 
@@ -1352,6 +1440,12 @@ public final class DataStore {
             tmpGrpAtkPct[g] = getCollectionAtkBonusPct(g);
         }
 
+        if (isInSquad(3) && heroLv[3] >= 10) {
+            for (int g = 1; g <= 3; g++) tmpGrpHpPct[g] += 16;
+        }
+        if (isInSquad(4) && heroLv[4] >= 10) tmpGrpAtkPct[3] += 18;
+        if (isInSquad(5) && heroLv[5] >= 10) tmpGrpAtkPct[2] += 18;
+        if (isInSquad(24) && heroLv[24] >= 10) tmpGrpAtkPct[1] += 18;
         int eqCritBonus = (stBranch2Lv[3] & 0xFF) * 2;
         int ls = 0;
         int ev = 0;
@@ -1372,6 +1466,8 @@ public final class DataStore {
         for (int c = 0; c < colCount; c++) {
             if (colLv[c] > 0 && colStatType[c] == 3) eqCritBonus += colBonusPct[c] * colLv[c];
         }
+        if (outpostBuilt[1] != 0) eqCritBonus += 5;
+        if (outpostBuilt[7] != 0) eqCritBonus += 6;
         // Cộng Nội tại chiến đấu của Thú cưng đang theo sau (chuẩn PetConfig5001..5015!)
         if (activePet >= 0 && activePet < petCount && activePet < PET_PAS_KIND.length && petLv[activePet] > 0) {
             int pLv = petLv[activePet] & 0xFF;
@@ -1539,8 +1635,12 @@ public final class DataStore {
         elemTowerFloor[0] = 1; elemTowerFloor[1] = 1; elemTowerFloor[2] = 1;
         activeTowerType = 0;
         pvpRankPts = 1000;
+        pvpSeason = 0;
+        activeWorldBoss = 0;
         bestWorldBossDmg = 0;
+        bestWorldBoss2Dmg = 0;
         worldDifficultyLv = 1;
+        for (int i = 0; i < OUTPOST_COUNT; i++) outpostBuilt[i] = 0;
 
         for (int i = 0; i < heroCount; i++) {
             heroLv[i] = 0;
@@ -1607,13 +1707,14 @@ public final class DataStore {
             zoneInnerWoodFed[i] = 0;
             zoneRescueDone[i] = 0;
             zoneChestDone[i] = 0;
-            zoneBossCleared[i] = 0;
+            zoneBossCleared[i] = zoneKills[i] = zoneElites[i] = 0;
         }
         zoneUnlocked[0] = 1;
         zoneUnlocked[1] = 1;
         zoneInnerFogCleared[0] = 1;
         currentZone = 0;
 
+        storyPaid = 0;
         questIdx = 0;
         questProgress = 0;
         totalKills = 0;
@@ -1798,6 +1899,17 @@ public final class DataStore {
             }
             dos.writeInt(weeklyPts);
             dos.writeInt(weeklyBoxMask);
+            dos.writeByte(activeTowerType);
+            for (int i = 1; i < zoneCount; i++) {
+                dos.writeByte(zoneKills[i]);
+                dos.writeByte(zoneElites[i]);
+            }
+            dos.writeInt(storyPaid);
+            // Phần mở rộng v4.0 (tương thích ngược hoàn toàn với save cũ): 10 công trình W2/W3 + WorldBoss 2 + PvP mùa
+            for (int i = 0; i < OUTPOST_COUNT; i++) dos.writeByte(outpostBuilt[i]);
+            dos.writeByte(activeWorldBoss & 1);
+            dos.writeInt(bestWorldBoss2Dmg);
+            dos.writeByte(pvpSeason % 6);
             dos.flush();
 
             byte[] payload = bos.toByteArray();
@@ -1938,6 +2050,24 @@ public final class DataStore {
                 for (int i = 0; i < 5; i++) { weeklyProg[i] = 0; weeklyClaimed[i] = 0; }
                 weeklyPts = 0;
                 weeklyBoxMask = 0;
+            }
+            activeTowerType = dis.available() > 0 ? dis.readUnsignedByte() & 3 : 0;
+            boolean hasStory = dis.available() >= (zoneCount - 1) * 2 + 4;
+            for (int i = 1; i < zoneCount; i++) {
+                zoneKills[i] = hasStory ? dis.readByte() : (byte) (zoneBossCleared[i] != 0 ? 8 : 0);
+                zoneElites[i] = hasStory ? dis.readByte() : 0;
+            }
+            storyPaid = hasStory ? dis.readInt() : questIdx;
+            if (dis.available() >= OUTPOST_COUNT + 6) {
+                for (int i = 0; i < OUTPOST_COUNT; i++) outpostBuilt[i] = dis.readByte();
+                activeWorldBoss = dis.readUnsignedByte() & 1;
+                bestWorldBoss2Dmg = dis.readInt();
+                pvpSeason = dis.readUnsignedByte() % 6;
+            } else {
+                for (int i = 0; i < OUTPOST_COUNT; i++) outpostBuilt[i] = 0;
+                activeWorldBoss = 0;
+                bestWorldBoss2Dmg = 0;
+                pvpSeason = 0;
             }
             dis.close();
             sanitizeSquad();

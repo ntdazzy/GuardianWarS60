@@ -6,7 +6,9 @@ kiểm tra 100% chuỗi tiếng Việt khớp bảng glyph /font.dat và đóng 
 """
 from hashlib import sha256
 from pathlib import Path
+import io
 import shutil
+from PIL import Image
 import struct
 import subprocess
 import sys
@@ -42,6 +44,7 @@ ALLOWED_CLDC11_CLASSES = {
     "java/lang/String",
     "java/lang/StringBuffer",
     "java/lang/System",
+    "java/lang/Runtime",
     "java/lang/Thread",
     "java/lang/Runnable",
     "java/lang/Integer",
@@ -129,7 +132,7 @@ def rewrite_stringbuilder_and_downgrade(raw_cls: bytes, allowed_font_chars: set)
     return cldc_bytes
 
 
-def build_jar():
+def build_jar(include_pcm: bool = False):
     protected_before = {p: sha256(p.read_bytes()).hexdigest() for p in PROTECTED_JARS if p.exists()}
     assert RES_DIR.exists() and (RES_DIR / "data.bin").exists(), "Hãy chạy extract_assets.py trước!"
     allowed_font_chars = load_font_dat_charset(RES_DIR / "font.dat")
@@ -196,6 +199,23 @@ def build_jar():
         for rf in sorted(RES_DIR.rglob("*")):
             if rf.is_file():
                 rel_r = rf.relative_to(RES_DIR).as_posix()
+                if rel_r.startswith("maps/m"):
+                    continue  # Bản gốc để đối chiếu, game dùng các vùng ở land/.
+                if not include_pcm and rel_r.startswith("pcm/"):
+                    continue  # Nokia E72 dùng /snd/bgm*.mp3; chỉ đóng /pcm/ khi truyền --with-pcm.
+                if rf.parent.name == "land" and rf.stem[0] in "za" and rf.stem[1:].isdigit():
+                    # Chia bản đồ theo đúng kích thước ô dùng trong DataStore.drawTerrain.
+                    with Image.open(rf) as world:
+                        for y in range(0, world.height, 135):
+                            for x in range(0, world.width, 164):
+                                tile = world.crop((x, y, min(world.width,x+164), min(world.height,y+135)))
+                                buf = io.BytesIO()
+                                tile.save(buf, format="PNG")
+                                name = f"tiles/{rf.stem}-{y//135*6 + x//164}.png"
+                                info = zipfile.ZipInfo(name, date_time=(2026, 12, 27, 20, 0, 0))
+                                info.compress_type = zipfile.ZIP_DEFLATED
+                                zf.writestr(info, buf.getvalue())
+                    continue
                 zi = zipfile.ZipInfo(rel_r, date_time=(2026, 12, 27, 20, 0, 0))
                 # File PNG đã nén tối ưu, DEFLATE level 9 nén cực gọn data.bin & font.dat & .mid
                 zi.compress_type = zipfile.ZIP_DEFLATED
@@ -216,4 +236,4 @@ def build_jar():
 
 
 if __name__ == "__main__":
-    build_jar()
+    build_jar(include_pcm="--with-pcm" in sys.argv)
