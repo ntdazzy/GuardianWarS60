@@ -1,0 +1,23 @@
+# Build / runtime caches
+__pycache__/
+*.py[cod]
+*.class
+*.log
+*.tmp
+*.bak
+
+# Generated test reports & screenshots (re-create with tools-guardian-war/test/run_test.ps1)
+docs/
+
+# Emulator downloaded automatically by run_test.ps1
+tools-guardian-war/test/lib/
+
+# Stale metadata from the original asset extractor
+tools-guardian-war/asset_manifest.json
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store

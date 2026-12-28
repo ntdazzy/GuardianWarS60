@@ -1,0 +1,336 @@
+// =====================================================================
+// GUARDIAN WAR E72 — KỊCH BẢN TEST A-Z (bàn phím Nokia E72)
+// Phím số E72 = chữ: r=114(1) t=116(2) y=121(3) f=102(4) g=103(5) h=104(6)
+//                    v=118(7) b=98(8) n=110(9) m=109(0) u=117(*) j=106(#)
+// Phím cứng: -1 lên -2 xuống -3 trái -4 phải -5 OK -6 chọn trái -7 chọn phải -8 Xóa
+// =====================================================================
+
+## 01 Màn tiêu đề & Hướng dẫn phím
+W2300
+S tieu-de Màn tiêu đề (chưa có save -> con trỏ ở Bắt đầu mới)
+? appState == 0
+? titleCursor == 1
+P98 W250
+? titleCursor == 2
+P103 W400
+S huong-dan Bảng phím tắt (đã sửa theo phím số thật của E72)
+? menuState == 16
+P-8 W300
+? menuState == 0
+P116 W250
+? titleCursor == 1
+
+## 02 Mở màn Lâu Đài Bóng Tối (đi bằng phím số 6)
+P103 W900
+S mo-man Thoại mở màn
+? appState == 1
+? playMode == 5
+P103 W280 P103 W400
+MARK
+H104:1500 W950
+? leaderX > @leaderX
+H104:3950 W450
+S lucifer Cao trào Lucifer
+P103 W280 P103 W280 P103 W900
+
+## 03 Làng Caerleon & xây Lò rèn (banner hoàn thành nhiệm vụ)
+? playMode == 0
+? currentZone == 0
+H116:450 W1500
+S lang Làng Caerleon + HUD nhiệm vụ có thanh tiến độ
+H104:1350 H116:800 W700
+S xay-lo-ren Xây Lò rèn -> banner HOÀN THÀNH NHIỆM VỤ
+? questIdx >= 1
+W2600
+S hud-nv-moi HUD nhiệm vụ tiếp theo
+
+## 04 Phím số di chuyển trên bản đồ (2 4 6 8 1 3 9)
+MARK
+H98:450 W150
+? leaderY > @leaderY
+MARK
+H116:450 W150
+? leaderY < @leaderY
+MARK
+H102:450 W150
+? leaderX < @leaderX
+MARK
+H104:450 W150
+? leaderX > @leaderX
+MARK
+H110:400 W150
+? leaderY > @leaderY
+MARK
+H114:400 W150
+? leaderY < @leaderY
+S di-chuyen Sau khi đi bằng phím số
+
+## 05 Cửa hàng (phím #)
+P106 W380
+S cua-hang Cửa hàng Miễn phí
+? menuState == 13
+P-5 W130 P-2 W100 P-5 W130 P-2 W100 P-5 W130 P-2 W100 P-5 W130 P-2 W100 P-5 W130 P-2 W100 P-5 W130 P-2 W100 P-5 W180
+P-4 W250 P-2 W100 P-2 W100 P-2 W100 P-2 W100 P-5 W150
+S hom-bau Tab Hòm báu (hoạt ảnh mở hòm)
+P-4 W220 P-5 W130 P-2 W100 P-5 W130 P-2 W100 P-5 W130 P-2 W100 P-5 W130 P-2 W100 P-5 W180
+S tai-nguyen Tab Tài nguyên
+P-7 W320
+? menuState == 0
+
+## 06 Chiêu mộ + Auto Roll (phím chọn trái, 1, 2)
+P-6 W380
+? menuState == 3
+S chieu-mo Cổng khải huyền
+P114 W150 P114 W150
+P-5 W700
+S quay-the Quay thẻ x3
+P116 W150 P116 W1200
+? gachaAutoMode == 2
+S auto-roll Auto Roll săn Tím+
+P-7 W250 P-7 W320
+? menuState == 0
+
+## 07 MOD MENU (phím *)
+P117 W300
+? menuState == 15
+S mod MOD MENU VIP
+P-2 W110 P-5 W150
+? modGodMode == 1
+P-2 W110 P-2 W110 P-2 W110 P-2 W110 P-2 W110 P-5 W200
+P-2 W110 P-5 W250
+S mod-bat MOD: Bất tử + Tài nguyên + Mở 20 vùng
+P-7 W250
+? menuState == 0
+
+## 08 Menu chính 12 tính năng (giữ phím = cuộn liên tục)
+P-7 W300
+? menuState == 1
+? hubCursor == 0
+S menu-chinh Menu chính
+R104:3 W200
+? hubCursor == 4
+R102:3 W200
+? hubCursor == 0
+
+## 09 Anh hùng (3 tab + phím 3 xếp đội mạnh)
+P-5 W300
+? menuState == 2
+S anh-hung Tab Đang hoạt động
+P104 W200
+S anh-hung-san-sang Tab Đã sẵn sàng
+P104 W200
+S anh-hung-chua-co Tab Chưa có
+P104 W200 P121 W400
+S doi-manh Phím 3: Xếp đội mạnh nhất
+P-7 W250
+? menuState == 1
+
+## 10 Túi đồ (phím 7 mặc tối ưu, phím 1 cường hóa)
+P104 W120 P104 W120
+? hubCursor == 2
+P-5 W300
+? menuState == 4
+S tui-do Túi đồ
+P118 W300
+S toi-uu Phím 7: Mặc tối ưu
+P114 W300
+S cuong-hoa Phím 1: Cường hóa
+P-7 W250
+
+## 11 Lò rèn
+P104 W150
+? hubCursor == 3
+P-5 W300
+S lo-ren Lò rèn
+P114 W400
+S ren-nhanh Phím 1: Rèn nhanh
+P104 W250
+S nhan Tab Chế tác Nhẫn
+P-7 W250
+
+## 12 Huấn luyện
+P98 W120 P102 W120 P102 W120 P102 W120
+? hubCursor == 4
+P-5 W300
+S huan-luyen Huấn luyện Nhánh 1
+P114 W300
+S huan-luyen-x10 Phím 1: Nâng x10
+P104 W250
+S huan-luyen-2 Nhánh 2
+P-7 W250
+
+## 13 Thú cưng
+P104 W150
+? hubCursor == 5
+P-5 W300
+S thu-cung Ấp trứng
+P114 W700
+S ap-x5 Phím 1: Ấp x5
+P104 W250
+S thu-cung-ds Danh sách thú cưng
+P104 W250
+S an-chu Ấn chú
+P-7 W250
+
+## 14 Lộ trình / Bản đồ thế giới
+P104 W150
+? hubCursor == 6
+P-5 W400
+? menuState == 8
+S lo-trinh Bản đồ Thế giới 1
+P98 W250
+S the-gioi-2 Thế giới 2
+P116 W250
+P-7 W300
+? menuState == 0
+P-7 W300
+
+## 15 Thách thức
+P104 W150
+? hubCursor == 7
+P-5 W300
+? menuState == 9
+S thach-thuc Tab Hầm ngục
+P104 W250
+S thu-thach Tab Thử thách
+P104 W250
+S dau-truong Tab Đấu trường
+P114 W300
+S shop-huy-chuong Phím 1: Shop Huy chương
+P-7 W200 P-7 W250
+
+## 16 Nhiệm vụ
+P98 W120 P102 W120 P102 W120 P102 W120
+? hubCursor == 8
+P-5 W300
+? menuState == 10
+S nv-chinh Nhiệm vụ chính tuyến
+P104 W250
+S nv-ngay Hàng ngày
+P104 W250
+S battle-pass Battle Pass
+P-7 W250
+
+## 17 Mỏ & Thương nhân
+P104 W150
+? hubCursor == 9
+P-5 W300
+S mo Mỏ tự động
+P114 W300
+S mo-nang Phím 1: Nâng cấp mỏ
+P104 W250
+S thuong-nhan Thương nhân
+P-7 W250
+
+## 18 Sự kiện
+P104 W150
+? hubCursor == 10
+P-5 W300
+S diem-danh Điểm danh
+P-5 W300
+P104 W250
+S vong-quay Vòng quay
+P-5 W1100
+S vong-quay-quay Quay vòng quay
+P104 W250
+S chat-rung Chặt rừng
+P104 W250
+P-5 W300
+S giftcode Giftcode
+P-7 W250
+
+## 19 Cài đặt (phím 9)
+P110 W300
+? menuState == 14
+S cai-dat Cài đặt
+P-7 W250
+? menuState == 1
+P-7 W300
+? menuState == 0
+
+## 20 Dịch chuyển (phím 0) -> Cao nguyên + Rồng Lửa
+P109 W400
+? menuState == 8
+P104 W200 P-5 W1500
+? currentZone == 1
+S vung-1 Vùng 1
+H104:2200 W600
+S vung-1-di Đánh quái / chặt cây vùng 1
+P109 W400
+P102 W150 P102 W200
+S chon-vung-10 Chọn vùng 10
+P-5 W1200
+? currentZone == 9
+H104:5100 W1000
+S rong-lua Trùm Rồng Lửa + hiệu ứng chiêu
+
+## 21 Đột kích + Thẻ Buff
+P117 W240 P-1 W110 P-1 W110 P-1 W110 P-1 W110 P-1 W110 P-5 W140 P-5 W140 P-7 W240
+P-7 W300
+P116 W120 P104 W120
+? hubCursor == 7
+P-5 W300 P104 W250
+? chalTab == 0
+P-1 W150 P-5 W500
+? playMode == 6
+H104:1100 W2800
+S the-buff Đột kích: chọn 1 trong 3 thẻ
+P-5 W400
+P109 W300 P-5 W1200
+? playMode == 0
+
+## 22 Kho báu & Tháp bóng tối
+P117 W240 P-5 W140 P-5 W140 P-7 W240
+P-7 W300 P-5 W300 P104 W200 P-2 W150 P-5 W600
+? playMode == 7
+H104:1800 W600
+S kho-bau Kho báu khổng lồ 60s
+P109 W300 P-5 W1200
+P-7 W300 P-5 W300 P-1 W150 P-5 W1000
+? playMode == 2
+S thap Tháp bóng tối
+P109 W300 P-5 W1200
+
+## 23 Đấu trường & Trùm thế giới
+P-7 W300 P-5 W300 P104 W200
+P-2 W110 P-2 W110 P-2 W110 P-5 W200 P-1 W110 P-1 W110 P-1 W110 P-5 W700
+? playMode == 4
+H104:600 W700
+S dau-truong-6v6 Đấu trường 6v6
+P109 W300 P-5 W1200
+P-7 W300 P-5 W300 P-1 W150 P-5 W1000
+? playMode == 3
+S lucifer-world Trùm thế giới Lucifer
+P109 W300 P-5 W1200
+
+## 24 Full tướng Lv.80 ★VIP
+P117 W240 P-1 W110 P-1 W110 P-1 W110 P-5 W300 P-7 W250
+P-7 W300 P-1 W120 P-3 W120 P-3 W120 P-3 W120
+? hubCursor == 0
+P-5 W1700
+S vip Khung ★VIP Lv.80
+P-7 W250 P-7 W300
+
+## 25 Auto Farm (phím 7)
+P109 W300 P-3 W150 P-5 W1200
+P118 W2600
+? modAutoFarmMode == 1
+S auto-quai Auto: Quái & Gỗ
+P118 W200 P118 W3600
+? modAutoFarmMode == 3
+? playMode == 2
+S auto-thap Auto: Cày phó bản (tự vào Tháp)
+P118 W900
+? modAutoFarmMode == 0
+? playMode == 0
+S auto-tat Tắt Auto -> tự về bản đồ
+
+## 26 Lưu -> Về tiêu đề -> Tiếp tục
+P-7 W300 P110 W300
+P-2 W110 P-2 W110 P-2 W110 P-2 W110 P-2 W110 P-5 W800
+? appState == 0
+S ve-tieu-de Về màn tiêu đề (có save)
+? titleCursor == 0
+P-5 W1500
+? appState == 1
+S tiep-tuc Tiếp tục từ save

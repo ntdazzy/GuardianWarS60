@@ -1,0 +1,63 @@
+// Kiểm tra hiệu ứng chiêu thức: Full tướng Lv.80, không hồi chiêu, Đấu trường 6v6 (hai bên cùng tung chiêu), chụp liên tục.
+## 01 Vào game
+W2300 P103 W900 P103 W280 P103 W400
+P-6 W2500
+? playMode == 0
+
+## 02 MOD: Bất tử, Không hồi chiêu, Mở 20 vùng, Full tướng Lv.80
+P117 W300
+P-2 W110 P-5 W150
+P-2 W110 P-2 W110 P-5 W150
+P-2 W110 P-2 W110 P-2 W110 P-2 W110 P-5 W200
+P-2 W110 P-5 W300
+? modGodMode == 1
+? modNoCooldown == 1
+P-7 W300
+
+## 03 Đội hình đang dùng
+P-7 W300 P-5 W1200
+S doi-hinh Đội hình 6 tướng đang chiến đấu
+P-7 W250
+
+## 04 Đấu trường 6v6 — chiêu thức hai bên
+P104 W120 P104 W120 P104 W120 P98 W150
+? hubCursor == 7
+P-5 W300 P104 W200 P104 W250
+? chalTab == 2
+P-5 W800
+? playMode == 4
+H104:700 W100
+S chieu-01 Chiêu thức
+W180
+S chieu-02 Chiêu thức
+W180
+S chieu-03 Chiêu thức
+W180
+S chieu-04 Chiêu thức
+W180
+S chieu-05 Chiêu thức
+W180
+S chieu-06 Chiêu thức
+W180
+S chieu-07 Chiêu thức
+W180
+S chieu-08 Chiêu thức
+W180
+S chieu-09 Chiêu thức
+W180
+S chieu-10 Chiêu thức
+W180
+S chieu-11 Chiêu thức
+W180
+S chieu-12 Chiêu thức
+
+## 05 Rồng Lửa vùng 10
+P109 W400 P-5 W1500
+P109 W400 P102 W200 P-5 W1500
+? currentZone == 9
+H104:3600 W100
+S rong-01 Trùm Rồng Lửa
+W200
+S rong-02 Trùm Rồng Lửa
+W200
+S rong-03 Trùm Rồng Lửa
